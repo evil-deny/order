@@ -11,16 +11,16 @@ test('歷史圖片補分享含兩天一次揀貨單，不送單、不改購物�
  vm.runInNewContext(html.slice(start,end),context);await context.shareSavedOrder(order,button);assert.equal(placed,0);assert.equal(shared.length,1);assert.equal(shared[0].files.length,2);assert.match(shared[0].files[1].name,/揀貨單/);assert(snapshots.every(r=>r.name==='舊單'&&r.createdAt.includes('(日)')));assert.equal(context.pendingOrder,original);assert.equal(button.disabled,false);
  cancel=true;await context.shareSavedOrder(order,button);assert.equal(button.disabled,false);cancel=false;await context.shareSavedOrder(order,button);assert.equal(shared.length,2);assert.equal(placed,0);
 });
-test('摘要有未繳款、獎金差額與一萬元電費提醒',()=>{
+test('摘要以圖像進度呈現未繳款、獎金差額及電費餘額，不顯示提示段落',()=>{
  const text=accountSummaryMarkup({month:'2026-11',unpaidCount:2,monthUnpaidCount:1,pendingCount:3,bonus:{amountCents:10000000,configured:true,awardCents:0,nextThresholdCents:18000000,remainingCents:8000000,tiers:[{thresholdCents:18000000,rewardCents:200000}],mode:'cumulative',unpricedCount:0},electricity:{targetCents:1000000,paidCents:200000,billedCents:500000,pendingCents:300000,remainingCents:800000,unbilledCents:500000,overpaidCents:0}});
- for(const word of ['2 單','NT$ 80,000','NT$ 10,000','尚需繳 NT$ 8,000','NT$ 2,000','NT$ 3,000','後台標記已收款才扣除','不含租金與電費'])assert(text.includes(word),word);
+ for(const word of ['單未繳','NT$ 80,000','NT$ 10,000','尚需繳 NT$ 8,000','NT$ 2,000','距下個獎金還差','<progress','stroke-dasharray="20 100"'])assert(text.includes(word),word);assert(!/<p[ >]/.test(text));assert(!text.includes('account-note'));
 });
 
 
-test('每月25日起依台灣日期顯示月底提醒，已繳清與舊月份提示不誤催繳',()=>{
+test('月底以短標籤呈現，繳清與舊月份不誤催繳，超繳圓環不超過100%',()=>{
  const data={month:'2026-11',unpaidCount:2,monthUnpaidCount:1,pendingCount:0,bonus:{amountCents:0,configured:false,awardCents:0,nextThresholdCents:null,remainingCents:0,tiers:[],mode:'cumulative',unpricedCount:0},electricity:{targetCents:1000000,paidCents:500000,billedCents:500000,pendingCents:0,remainingCents:500000,unbilledCents:500000,overpaidCents:0}};
- assert(!accountSummaryMarkup(data,{now:'2026-11-24T15:59:00Z'}).includes('月底繳款提醒'));
- const due=accountSummaryMarkup(data,{now:'2026-11-24T16:00:00Z'});assert.match(due,/月底繳款提醒/);assert.match(due,/2 單/);assert.match(due,/NT\$ 5,000/);assert.match(due,/月底前完成繳款/);
- const clear=accountSummaryMarkup({...data,unpaidCount:0,electricity:{...data.electricity,remainingCents:0}},{now:'2026-11-30T00:00:00Z'});assert.match(clear,/月底繳款核對/);assert(!clear.includes('請於月底前完成繳款'));
- const old=accountSummaryMarkup({...data,month:'2026-10'},{now:'2026-11-30T00:00:00Z'});assert.match(old,/請切換至 <b>2026-11/);
+ assert(!accountSummaryMarkup(data,{now:'2026-11-24T15:59:00Z'}).includes('月底待繳'));
+ const due=accountSummaryMarkup(data,{now:'2026-11-24T16:00:00Z'});assert.match(due,/月底待繳/);assert.match(due,/NT\$ 5,000/);assert(!/<p[ >]/.test(due));
+ const clear=accountSummaryMarkup({...data,unpaidCount:0,electricity:{...data.electricity,paidCents:1200000,remainingCents:0,overpaidCents:200000}},{now:'2026-11-30T00:00:00Z'});assert(!clear.includes('月底待繳'));assert.match(clear,/已繳清/);assert.match(clear,/stroke-dasharray="100 100"/);assert.match(clear,/超繳/);
+ const old=accountSummaryMarkup({...data,month:'2026-10'},{now:'2026-11-30T00:00:00Z'});assert(!old.includes('月底待繳'));
 });
