@@ -26,7 +26,7 @@ test('卡片移除月底待繳標籤，超繳圓環不超過100%',()=>{
 });
 
 
-test('25至30日每日可確認一次俏皮提醒，台灣日期、帳號及已繳清隔離',()=>{
+test('25日起至月底每日可確認一次俏皮提醒，台灣日期、帳號及已繳清隔離',()=>{
  const values=new Map([['fuyuan-partner-google-grant-v1',JSON.stringify({email:'a@example.test'})]]),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};let active=null,shown=0;
  const create=()=>({children:[],events:{},setAttribute(){},append(...children){this.children.push(...children);},addEventListener(type,fn){this.events[type]=fn;},showModal(){shown++;active=this;},close(){active=null;this.events.close?.();},remove(){},focus(){}});
  const document={querySelector:()=>active,createElement:create,body:{append(){}}},data={month:'2026-11',unpaidCount:1,electricity:{remainingCents:500000}};
@@ -37,4 +37,11 @@ test('25至30日每日可確認一次俏皮提醒，台灣日期、帳號及已�
  showPaymentReminder({...data,unpaidCount:0,electricity:{remainingCents:0}},{now:'2026-11-25T00:00:00Z',storage,document});assert.equal(active,null);
  showPaymentReminder({...data,month:'2026-10'},{now:'2026-11-25T00:00:00Z',storage,document});assert.equal(active,null);
  show('2026-12-01T00:00:00Z');assert.equal(active,null);
+});
+
+
+test('31號仍提醒，短月份最後一天也提醒，次月1號不提醒',()=>{
+ let active=null,count=0;const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)},create=()=>({children:[],events:{},setAttribute(){},append(...c){this.children.push(...c);},addEventListener(t,f){this.events[t]=f;},showModal(){active=this;count++;},close(){active=null;this.events.close?.();},remove(){},focus(){}}),document={querySelector:()=>active,createElement:create,body:{append(){}}};
+ for(const date of ['2026-12-31','2027-02-28','2028-02-29']){showPaymentReminder({month:date.slice(0,7),unpaidCount:1,electricity:{remainingCents:0}},{now:date+'T00:00:00+08:00',storage,document});assert(active);assert.match(active.children[1].textContent,new RegExp(Number(date.slice(8))+' 號'));active.children.at(-1).onclick();}
+ assert.equal(count,3);showPaymentReminder({month:'2027-01',unpaidCount:1,electricity:{remainingCents:0}},{now:'2027-01-01T00:00:00+08:00',storage,document});assert.equal(active,null);
 });
