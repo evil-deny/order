@@ -45,3 +45,10 @@ test('31號仍提醒，短月份最後一天也提醒，次月1號不提醒',()=
  for(const date of ['2026-12-31','2027-02-28','2028-02-29']){showPaymentReminder({month:date.slice(0,7),unpaidCount:1,electricity:{remainingCents:0}},{now:date+'T00:00:00+08:00',storage,document});assert(active);assert.match(active.children[1].textContent,new RegExp(Number(date.slice(8))+' 號'));active.children.at(-1).onclick();}
  assert.equal(count,3);showPaymentReminder({month:'2027-01',unpaidCount:1,electricity:{remainingCents:0}},{now:'2027-01-01T00:00:00+08:00',storage,document});assert.equal(active,null);
 });
+
+
+test('補貨卡片底部顯示全勤，累計獎金相加且門檻進度不混入全勤',()=>{
+ const data={month:'2026-11',unpaidCount:0,monthUnpaidCount:0,pendingCount:0,bonus:{amountCents:18000000,configured:true,awardCents:200000,attendance:{awardCents:200000,workDays:30,status:'符合全勤'},nextThresholdCents:30000000,remainingCents:12000000,tiers:[{thresholdCents:18000000,rewardCents:200000}],mode:'cumulative',unpricedCount:0},electricity:{targetCents:1000000,paidCents:0,remainingCents:1000000,overpaidCents:0}};
+ const html=accountSummaryMarkup(data);assert.match(html,/累計獎金<\/span><b>NT\$ 4,000/);assert.match(html,/全勤獎金/);assert.match(html,/30 \/ 22 天 · 符合全勤/);assert.match(html,/NT\$ 120,000/);assert(html.indexOf('account-attendance')>html.indexOf('account-milestones'));
+ const clear=accountSummaryMarkup({...data,bonus:{...data.bonus,attendance:{awardCents:0,workDays:20,status:'未符合全勤'}}});assert.match(clear,/累計獎金<\/span><b>NT\$ 2,000/);
+});
