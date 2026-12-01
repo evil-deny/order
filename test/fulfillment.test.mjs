@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity} from '../assets/fulfillment.js';
+import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity,shippingDisplayItems} from '../assets/fulfillment.js';
 test('預設、部分出貨及舊版訂單數量相容',()=>{
  assert.equal(plannedQuantity({qty:5,picked:true,pickQty:5}),5);assert.equal(plannedQuantity({qty:5,picked:true,pickQty:3}),3);assert.equal(shippedQuantity({qty:5,shippedQty:3}),3);assert.equal(shippedQuantity({qty:5,picked:true}),5);assert.equal(shippedQuantity({qty:5,picked:false}),0);
 });
@@ -15,7 +15,7 @@ test('快速連續變更實際數量會依序保存，不會被忙碌狀態略�
 test('出貨頁預設數量五件但不勾選，改三件也不會自動打勾',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function returnedQty(',start),target={innerHTML:''};
  const item={id:'p1',name:'商品',qty:5,price:40,pickQty:5,picked:false,unit:'包'},state={orders:[{id:'o1',name:'測試',status:'new',createdAt:'test',items:[item]}]};
- const ctx={state,plannedQuantity,shortageItems,document:{getElementById:()=>target,querySelector:()=>null},attrText:s=>s,itemName:i=>i.name,itemUnit:i=>i.unit,itemPrice:i=>i.price,money:n=>'$'+n,orderLabel:s=>s,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);
+ const ctx={state,plannedQuantity,shortageItems,shippingDisplayItems,product:()=>null,document:{getElementById:()=>target,querySelector:()=>null},attrText:s=>s,itemName:i=>i.name,itemUnit:i=>i.unit,itemPrice:i=>i.price,money:n=>'$'+n,orderLabel:s=>s,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);
  ctx.renderShipping();assert.match(target.innerHTML,/max="5"/);assert.match(target.innerHTML,/value="5"/);assert(!target.innerHTML.includes(' checked'));item.pickQty=3;ctx.renderShipping();assert.match(target.innerHTML,/value="3"/);assert(!target.innerHTML.includes(' checked'));item.picked=true;ctx.renderShipping();assert(target.innerHTML.includes(' checked'));assert.equal(ctx.shippingQuantities(state.orders[0])[0].qty,3);item.picked=false;assert.equal(ctx.shippingQuantities(state.orders[0])[0].qty,0);
 });
 
@@ -27,5 +27,11 @@ test('未選取數量可保留，舊自動勾選只清除尚未揀貨的訂單',
 
 test('出貨後缺貨卡片列出差量、分享與補齊按鈕，補齊後移除待補卡片',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function returnedQty(',start),target={innerHTML:''},o={id:'missing-order',name:'甲',note:'分開裝',status:'shipped',shortagePolicy:'backorder',createdAt:'2026-12-01T00:00:00Z',items:[{id:'p1',name:'商品',qty:5,shippedQty:3,price:40,unit:'包'}]},state={orders:[o]};
- const ctx={state,shortageItems,plannedQuantity,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShipping();assert(!target.innerHTML.includes('data-complete-shortage='));
+ const ctx={state,shortageItems,plannedQuantity,shippingDisplayItems,product:()=>null,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShipping();assert(!target.innerHTML.includes('data-complete-shortage='));
+});
+
+
+test('出貨按冷藏冷凍乾貨排序並保留來源，費用不列入實體出貨',()=>{
+ const o={items:[{id:'dry',name:'乾貨',qty:1,category:'公司庫存',storage:'乾貨'},{id:'frozen',name:'冷凍',qty:1,category:'兩天一次',storage:'冷凍'},{id:'cold',name:'冷藏',qty:1,category:'公司庫存',storage:'冷藏'},{id:'fee-rent',qty:1,category:'額外費用'},{id:'fee-electricity',qty:1,category:'額外費用'}]};
+ const sorted=shippingDisplayItems(o);assert.deepEqual(sorted.map(i=>i.id),['cold','frozen','dry']);assert.equal(sorted[1].category,'兩天一次');assert.equal(o.items[0].id,'dry');assert.equal(shippingDisplayItems({items:[{id:'old',qty:1}]},()=>({storage:'冷藏',category:'公司庫存'}))[0].storage,'冷藏');
 });
