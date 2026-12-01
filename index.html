@@ -1048,7 +1048,7 @@
       cloudAction(async()=>{const current=state.orders.find(o=>o.id===id);if(!current)throw Error('訂單已更新，請重新整理。');await FuyuanCloud.request('/staff/orders/'+encodeURIComponent(id),'PATCH',{action:'pick',revision:current.revision,itemId,qty,picked});});
     },true);
     stockWorkspaceUi=initStockWorkspace({root:document.getElementById('stockWorkspace'),api:(path,method,body)=>FuyuanCloud.request(path,method,body),confirm:confirmCloud,notice:message=>FuyuanCloud.notice(message)});
-    setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('[data-qty],[data-fee-amount],[data-ship-qty]'))refreshCloud().catch(e=>FuyuanCloud.notice(e.message));},15000);
+    setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('[data-qty],[data-fee-amount],[data-ship-qty]'))refreshCloud().catch(e=>FuyuanCloud.notice(e.message));},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloud().catch(e=>FuyuanCloud.notice(e.message));});
 
 
