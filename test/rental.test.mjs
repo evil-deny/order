@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {EXTRA_FEES,RENT_LOCATIONS,extraFeeItems,requireRentalDetails,rentalItemName,validateExtraFee,defaultRentalDate,optionalRentAmount} from '../assets/extra-fees.js';
-test('新增費用只有租金，名稱去重與去掉位子註記，不改既有電費資料識別',()=>{
- assert.deepEqual(EXTRA_FEES.map(f=>f.key),['rent','rent2']);assert.equal(extraFeeItems({rent:0,electricity:500}).length,0);assert.equal(extraFeeItems({rent:'',electricity:500}).length,0);
+test('額外費用提供兩筆租金與選填電費，費用名稱及金額驗證',()=>{
+ assert.deepEqual(EXTRA_FEES.map(f=>f.key),['rent','rent2','electricity']);const fees=extraFeeItems({rent:0,electricity:500});assert.equal(fees.length,1);assert.equal(fees[0].id,'fee-electricity');assert.equal(fees[0].price,500);assert.equal(fees[0].rental,undefined);assert.equal(extraFeeItems({rent:0,electricity:0}).length,0);assert.equal(extraFeeItems({rent:0,electricity:''}).length,0);assert.throws(()=>extraFeeItems({electricity:-1}));assert.throws(()=>extraFeeItems({electricity:1.5}));
  assert.equal(RENT_LOCATIONS.length,new Set(RENT_LOCATIONS).size);assert.equal(RENT_LOCATIONS.filter(n=>n==='湖口').length,1);assert(RENT_LOCATIONS.every(n=>n.length===2));assert(RENT_LOCATIONS.includes('鶯歌'));assert(RENT_LOCATIONS.includes('溪州'));assert(RENT_LOCATIONS.includes('泰山'));
  assert.equal(validateExtraFee({id:'fee-electricity',name:'電費',price:100,qty:1,unit:'筆'}).key,'electricity');
 });
