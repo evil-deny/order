@@ -4,21 +4,21 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {receiptShareGroups,receiptSections,receiptCategory} from '../assets/receipt-share.js';
 const items=[{id:'company',name:'公司商品',category:'公司庫存',unit:'5斤',qty:2,price:100},{id:'two',name:'兩天商品',category:'兩天一次(三五日結單/一四六到貨)',qty:3,price:50},{id:'daily',name:'白豆腐',category:'每日叫貨',qty:1,price:210},{id:'fee-rent',name:'租金位子',custom:true,category:'額外費用',qty:1,price:500}];
-test('總單在前，各分類有品項才產生分單，順序固定且不遺漏或混入其他品項',()=>{
- const groups=receiptShareGroups({items});assert.equal(groups.length,5);assert.deepEqual(groups[0].items,items);assert.deepEqual(groups.slice(1).map(g=>g.title),['公司庫存揀貨單','兩天一次揀貨單','每日叫貨明細','額外費用明細']);
- assert.deepEqual(groups.slice(1).map(g=>g.items.map(i=>i.id)),[['company'],['two'],['daily'],['fee-rent']]);
+test('總單保留全部品項，只額外拆公司庫存與兩天一次，最多三張',()=>{
+ const groups=receiptShareGroups({items});assert.equal(groups.length,3);assert.deepEqual(groups[0].items,items);assert.deepEqual(groups.slice(1).map(g=>g.title),['公司庫存揀貨單','兩天一次揀貨單']);
+ assert.deepEqual(groups.slice(1).map(g=>g.items.map(i=>i.id)),[['company'],['two']]);
  const three=receiptShareGroups({items:[items[1],items[0]]});assert.equal(three.length,3);assert.equal(three[1].title,'公司庫存揀貨單');assert.equal(three[2].title,'兩天一次揀貨單');
  assert.equal(receiptShareGroups({items:[items[0]]}).length,2);assert.equal(receiptShareGroups({items:[]}).length,1);
  assert.equal(receiptShareGroups({items:[{id:'old'}]},()=> '兩天一次')[1].title,'兩天一次揀貨單');
- const misc=receiptShareGroups({items:[{id:'custom',custom:true,category:'兩天一次'},{id:'fee-rent-2',custom:true},{id:'unknown'}]});assert.deepEqual(misc.slice(1).map(g=>g.title),['額外費用明細','客製化品項明細','其他雜項明細']);
+ const misc=receiptShareGroups({items:[{id:'custom',custom:true,category:'兩天一次'},{id:'fee-rent-2',custom:true},{id:'unknown'}]});assert.equal(misc.length,1);assert.equal(misc[0].items.length,3);assert.deepEqual(groups[0].items.filter(i=>['daily','fee-rent'].includes(i.id)).map(i=>i.id),['daily','fee-rent']);
 });
 
 test('分享多張分類圖片只送出一筆訂單，重試不重複送單',async()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    async function shareReceiptImage(){'),end=html.indexOf('    function syncPendingToPage()',start);
  let submits=0,shares=[],closed=0;const button={disabled:false},pendingOrder={name:'測試',items};
- const context={pendingOrder,receiptShareGroups,Date,File,URL,alert:()=>{},document:{getElementById:()=>button},product:id=>items.find(i=>i.id===id),submitPendingOrder:async()=>{if(!pendingOrder.cloudSubmitted){submits++;pendingOrder.cloudSubmitted={id:'one-order'};}},drawShareCanvas:(lines,title)=>({toBlob:fn=>fn(new Blob([JSON.stringify({title,ids:lines.map(i=>i.id)})],{type:'image/png'}))}),navigator:{canShare:({files})=>files.length===5,share:async payload=>shares.push(payload)},closeModal:()=>closed++};
+ const context={pendingOrder,receiptShareGroups,Date,File,URL,alert:()=>{},document:{getElementById:()=>button},product:id=>items.find(i=>i.id===id),submitPendingOrder:async()=>{if(!pendingOrder.cloudSubmitted){submits++;pendingOrder.cloudSubmitted={id:'one-order'};}},drawShareCanvas:(lines,title)=>({toBlob:fn=>fn(new Blob([JSON.stringify({title,ids:lines.map(i=>i.id)})],{type:'image/png'}))}),navigator:{canShare:({files})=>files.length===3,share:async payload=>shares.push(payload)},closeModal:()=>closed++};
  vm.runInNewContext(html.slice(start,end),context);await context.shareReceiptImage();await context.shareReceiptImage();
- assert.equal(submits,1);assert.equal(shares.length,2);assert.equal(shares[0].files.length,5);assert.match(shares[0].files[1].name,/公司庫存揀貨單/);assert.deepEqual(JSON.parse(await shares[0].files[2].text()).ids,['two']);assert.equal(closed,2);assert.equal(button.disabled,false);
+ assert.equal(submits,1);assert.equal(shares.length,2);assert.equal(shares[0].files.length,3);assert.match(shares[0].files[1].name,/公司庫存揀貨單/);assert.deepEqual(JSON.parse(await shares[0].files[2].text()).ids,['two']);assert.equal(closed,2);assert.equal(button.disabled,false);
 });
 test('分類圖片沿用完整高度計算，額外單只計該類商品金額',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function canvasTextLines('),end=html.indexOf('    async function shareReceiptImage()',start),canvases=[];
