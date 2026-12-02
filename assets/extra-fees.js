@@ -39,7 +39,13 @@ export function requireRentalDetails(amount,details,prefix='rent'){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Object.assign(Error('請選擇有效的租用日期。'),{status:400,field:prefix+'Date'});
  return {name,date};
 }
-export function rentalItemName(item){const fee=EXTRA_FEES.find(f=>f.id===item.id);return fee&&item.name===fee.name&&item.rental?.name&&item.rental?.date?`${fee.name}（${item.rental.name} · ${item.rental.date}）`:item.name;}
+export function rentalItemName(item){
+ const fee=EXTRA_FEES.find(f=>f.id===item.id);
+ if(!fee)return item.name;
+ if(item.rental?.name&&item.rental?.date)return `${fee.name}（${item.rental.name} · ${rentalDateLabel(item.rental.date)||item.rental.date}）`;
+ // Older saved orders may keep the location and date only in their item name.
+ return String(item.name||'').replace(/\d{4}-\d{2}-\d{2}(?![\d]|[（(](?:星期|週|周))/g,date=>rentalDateLabel(date)||date);
+}
 
 export const defaultRentalDate=(now=new Date())=>new Date(new Date(now).getTime()+86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
 export function rentalDateLabel(value){

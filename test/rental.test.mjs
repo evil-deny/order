@@ -4,6 +4,15 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {EXTRA_FEES,RENT_LOCATIONS,extraFeeItems,requireRentalDetails,rentalItemName,validateExtraFee,rentalDateLabel,optionalRentAmount} from '../assets/extra-fees.js';
 import {RENT_OPTIONS,rentalChoice} from '../assets/extra-fees.js';
+test('明細及分享圖片的租金名稱帶星期，已儲存與舊名稱皆支援且不重複添加',()=>{
+ const rental={name:'龍潭',date:'2026-12-18'},item={id:'fee-rent',name:'租金位子',rental,price:2600,qty:1};
+ const expected='租金位子（龍潭 · 2026-12-18（星期五））';assert.equal(rentalItemName(item),expected);
+ assert.equal(rentalItemName({...item,name:'租金位子（龍潭 · 2026-12-18）'}),expected);
+ assert.equal(rentalItemName({...item,rental:undefined,name:'租金位子（龍潭 · 2026-12-18）'}),expected);
+ assert.equal(rentalItemName({...item,rental:undefined,name:expected}),expected);
+ assert.equal(rentalItemName({...item,id:'fee-rent-2',name:'租金位子（二）'}),'租金位子（二）（龍潭 · 2026-12-18（星期五））');
+ assert.equal(rentalItemName({id:'p1',name:'商品 2026-12-18'}),'商品 2026-12-18');assert.equal(item.price,2600);
+});
 test('租用日期顯示正確星期，兩格日期未選時不帶入日期',()=>{
  assert.equal(rentalDateLabel('2026-12-02'),'2026-12-02（星期三）');assert.equal(rentalDateLabel('2026-12-05'),'2026-12-05（星期六）');assert.equal(rentalDateLabel('2026-12-06'),'2026-12-06（星期日）');assert.equal(rentalDateLabel(''),'');assert.equal(rentalDateLabel('2026-02-30'),'');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function renderRentalBlock('),end=html.indexOf('    function selectRental(',start),feeAmounts={rent:'2600',rentName:'景美（平日）',rentDate:'',rent2:'2700',rent2Name:'竹北',rent2Date:'2026-12-06'};
@@ -36,7 +45,7 @@ test('額外費用提供兩筆租金與選填電費，費用名稱及金額驗�
 test('有租金才需名稱日期，零元不產生租金品項，圖片名稱帶入位子和日期',()=>{
  assert.equal(requireRentalDetails(0,{}),null);for(const details of [{},{name:'景美'},{name:'景美',date:'2026-02-30'},{name:' ',date:'2026-11-29'}])assert.throws(()=>requireRentalDetails(2500,details));
  const rental=requireRentalDetails(2500,{name:' 景美 ',date:'2026-11-29'});assert.deepEqual(rental,{name:'景美',date:'2026-11-29'});
- const item=extraFeeItems({rent:2500,rentName:rental.name,rentDate:rental.date})[0];assert.equal(item.price,2500);assert.equal(item.qty,1);assert.equal(rentalItemName(item),'租金位子（景美 · 2026-11-29）');assert.equal(rentalItemName({...item,name:rentalItemName(item)}),rentalItemName(item));
+ const item=extraFeeItems({rent:2500,rentName:rental.name,rentDate:rental.date})[0];assert.equal(item.price,2500);assert.equal(item.qty,1);assert.equal(rentalItemName(item),'租金位子（景美 · 2026-11-29（星期日））');assert.equal(rentalItemName({...item,name:rentalItemName(item)}),rentalItemName(item));
 });
 test('金額0隱藏明細，正數展開但不預設日期，切回0取消必填',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function syncRentalFields(){'),end=html.indexOf('    function renderProducts(){',start);
@@ -48,5 +57,5 @@ test('金額0隱藏明細，正數展開但不預設日期，切回0取消必填
 test('第二個租金選填，填金額後獨立驗證名稱日期，兩筆各算一次',()=>{
  assert.equal(optionalRentAmount(''),0);assert.equal(requireRentalDetails(optionalRentAmount(''),{},'rent2'),null);
  assert.throws(()=>requireRentalDetails(500,{},'rent2'),e=>e.field==='rent2Name');
- const second={name:'竹北',date:'2026-12-01'},items=extraFeeItems({rent:2500,rentName:'景美',rentDate:'2026-12-01',rent2:2700,rent2Name:second.name,rent2Date:second.date});assert.equal(items.length,2);assert.equal(items.reduce((s,i)=>s+i.price,0),5200);assert.equal(items[1].id,'fee-rent-2');assert.equal(rentalItemName(items[1]),'租金位子（二）（竹北 · 2026-12-01）');assert.equal(validateExtraFee(items[1]).key,'rent2');
+ const second={name:'竹北',date:'2026-12-01'},items=extraFeeItems({rent:2500,rentName:'景美',rentDate:'2026-12-01',rent2:2700,rent2Name:second.name,rent2Date:second.date});assert.equal(items.length,2);assert.equal(items.reduce((s,i)=>s+i.price,0),5200);assert.equal(items[1].id,'fee-rent-2');assert.equal(rentalItemName(items[1]),'租金位子（二）（竹北 · 2026-12-01（星期二））');assert.equal(validateExtraFee(items[1]).key,'rent2');
 });
