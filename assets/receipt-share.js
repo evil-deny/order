@@ -1,12 +1,13 @@
 export function receiptShareGroups(order,categoryFor=()=>undefined){
- const groups=[{title:'福緣訂單明細',label:'訂單明細',items:order.items}];
- const twoDay=order.items.filter(item=>!item.custom&&String(item.category??categoryFor(item.id)??'').startsWith('兩天一次'));
- if(twoDay.length)groups.push({title:'兩天一次揀貨單',label:'兩天一次揀貨單',items:twoDay});
+ const groups=[{title:'福緣訂單明細（總單）',label:'總單',items:order.items}],sections=new Map();
+ for(const item of order.items){const category=item.custom&&!item.fee&&!['fee-rent','fee-rent-2','fee-electricity'].includes(item.id)?'客製化品項':receiptCategory(item,categoryFor);if(!sections.has(category))sections.set(category,[]);sections.get(category).push(item);}
+ const sequence=['公司庫存','兩天一次','每日叫貨','額外費用'],rank=c=>sequence.includes(c)?sequence.indexOf(c):sequence.length;
+ for(const [category,items]of [...sections].sort((a,b)=>rank(a[0])-rank(b[0]))){const title=category==='公司庫存'||category==='兩天一次'?category+'揀貨單':(category==='未分類'?'其他雜項':category)+'明細';groups.push({title,label:title,items});}
  return groups;
 }
 
 export function receiptCategory(item,categoryFor=()=>undefined){
- if(item.fee||['fee-rent','fee-electricity'].includes(item.id))return '額外費用';
+ if(item.fee||['fee-rent','fee-rent-2','fee-electricity'].includes(item.id))return '額外費用';
  const category=item.category??(!item.custom?categoryFor(item.id):undefined);
  if(category&&category!=='已刪除')return String(category).startsWith('兩天一次')?'兩天一次':String(category);
  return item.custom?'客製化品項':'未分類';
