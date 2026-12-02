@@ -3,6 +3,25 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {EXTRA_FEES,RENT_LOCATIONS,extraFeeItems,requireRentalDetails,rentalItemName,validateExtraFee,defaultRentalDate,optionalRentAmount} from '../assets/extra-fees.js';
+import {RENT_OPTIONS,rentalChoice} from '../assets/extra-fees.js';
+test('固定租金選單去重，平假日獨立金額且兩個位子各自帶價，日期預設隔天',()=>{
+ const expected={'景美（平日）':2600,'景美（假日）':2800,'竹北':2700,'木柵（平日）':3200,'木柵（假日）':3400,'內壢（平日）':2300,'內壢（假日）':2400,'湖口':2900,'龍潭':2600,'泰山':2500,'鳳凰城':2500,'樹林':3000,'南京':2400};
+ assert.deepEqual(Object.fromEntries(RENT_OPTIONS.map(o=>[o.name,o.price])),expected);assert.equal(RENT_OPTIONS.length,13);
+ for(const option of RENT_OPTIONS)assert.deepEqual(rentalChoice(option.name),{name:option.name,amount:String(option.price)});
+ assert.throws(()=>rentalChoice('其他'));assert.deepEqual(rentalChoice('0'),{name:'',amount:'0'});
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),feeAmounts={rent:'',rentName:'',rentDate:'',rent2:'',rent2Name:'',rent2Date:''};
+ let updates=0;const context={feeAmounts,rentalChoice,defaultRentalDate:()=> '2026-12-03',renderProducts(){},updateTotal(){updates++;}};
+ const start=html.indexOf('    function selectRental(');vm.runInNewContext(html.slice(start,html.indexOf('    function renderProducts(){',start)),context);
+ context.selectRental('rent','景美（平日）');context.selectRental('rent2','木柵（假日）');
+ assert.equal(feeAmounts.rent,'2600');assert.equal(feeAmounts.rentDate,'2026-12-03');assert.equal(feeAmounts.rent2,'3400');
+ assert.equal(extraFeeItems(feeAmounts).reduce((s,i)=>s+i.price,0),6000);
+ feeAmounts.rentDate='2026-12-05';context.selectRental('rent','景美（假日）');assert.equal(feeAmounts.rentDate,'2026-12-05');assert.equal(feeAmounts.rent,'2800');
+ context.selectRental('rent2','');assert.equal(optionalRentAmount(feeAmounts.rent2),0);assert.equal(feeAmounts.rent2Date,'');assert.equal(extraFeeItems(feeAmounts).length,1);
+ context.selectRental('rent','0');assert.equal(extraFeeItems(feeAmounts).length,0);assert.equal(updates,5);
+ const renderStart=html.indexOf('    function renderRentalBlock(');context.RENT_OPTIONS=RENT_OPTIONS;context.attrText=String;
+ vm.runInNewContext(html.slice(renderStart,start),context);const primary=context.renderRentalBlock('rent'),second=context.renderRentalBlock('rent2');
+ assert.match(primary,/data-rent-choice="rent" required/);assert.match(second,/data-rent-choice="rent2"/);assert(!primary.includes('type="number"'));assert(!second.includes('type="number"'));assert.match(primary,/無租金/);assert.match(primary,/NT\$ 2,600/);assert.match(second,/不租第二個位子/);
+});
 test('額外費用提供兩筆租金與選填電費，費用名稱及金額驗證',()=>{
  assert.deepEqual(EXTRA_FEES.map(f=>f.key),['rent','rent2','electricity']);const fees=extraFeeItems({rent:0,electricity:500});assert.equal(fees.length,1);assert.equal(fees[0].id,'fee-electricity');assert.equal(fees[0].price,500);assert.equal(fees[0].rental,undefined);assert.equal(extraFeeItems({rent:0,electricity:0}).length,0);assert.equal(extraFeeItems({rent:0,electricity:''}).length,0);assert.throws(()=>extraFeeItems({electricity:-1}));assert.throws(()=>extraFeeItems({electricity:1.5}));
  assert.equal(RENT_LOCATIONS.length,new Set(RENT_LOCATIONS).size);assert.equal(RENT_LOCATIONS.filter(n=>n==='湖口').length,1);assert(RENT_LOCATIONS.every(n=>n.length===2));assert(RENT_LOCATIONS.includes('鶯歌'));assert(RENT_LOCATIONS.includes('溪州'));assert(RENT_LOCATIONS.includes('泰山'));

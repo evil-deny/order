@@ -1,6 +1,20 @@
 export const EXTRA_FEES=[{id:'fee-rent',key:'rent',name:'租金位子'},{id:'fee-rent-2',key:'rent2',name:'租金位子（二）'},{id:'fee-electricity',key:'electricity',name:'電費'}];
 const SUPPORTED_FEES=EXTRA_FEES;
 export const RENT_LOCATIONS=['景美','竹北','木柵','內壢','湖口','龍潭','泰山','鳳凰','樹林','南京','竹南','鶯歌','溪州'];
+export const RENT_OPTIONS=[
+ {name:'景美（平日）',price:2600},{name:'景美（假日）',price:2800},
+ {name:'竹北',price:2700},{name:'木柵（平日）',price:3200},{name:'木柵（假日）',price:3400},
+ {name:'內壢（平日）',price:2300},{name:'內壢（假日）',price:2400},
+ {name:'湖口',price:2900},{name:'龍潭',price:2600},{name:'泰山',price:2500},
+ {name:'鳳凰城',price:2500},{name:'樹林',price:3000},{name:'南京',price:2400}
+];
+export function rentalChoice(value){
+ if(value==='')return {name:'',amount:''};
+ if(value==='0')return {name:'',amount:'0'};
+ const option=RENT_OPTIONS.find(o=>o.name===value);
+ if(!option)throw Error('請從選單選擇租金位子。');
+ return {name:option.name,amount:String(option.price)};
+}
 export const isExtraFee=item=>SUPPORTED_FEES.some(f=>f.id===item.id);
 const invalid=()=>{throw Object.assign(Error('額外費用請輸入 0 至 100000000 元的整數金額，每項固定一筆'),{status:400});};
 export function extraFeeItems(amounts){
@@ -13,7 +27,7 @@ export function validateExtraFee(item){
 }
 
 export function requireRentAmount(value){
- if(value===undefined||value===null||String(value).trim()==='')throw Object.assign(Error('請先輸入租金位子，沒有費用請填 0。'),{status:400});
+ if(value===undefined||value===null||String(value).trim()==='')throw Object.assign(Error('請先選擇租金位子，沒有租用請選「無租金」。'),{status:400});
  const amount=Number(value);if(!Number.isSafeInteger(amount)||amount<0||amount>100000000)invalid();return amount;
 }
 
