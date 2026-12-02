@@ -17,6 +17,17 @@ test('每日叫貨不需出貨勾選；員工退貨只列仍可退的麵腸並�
 test('預設、部分出貨及舊版訂單數量相容',()=>{
  assert.equal(plannedQuantity({qty:5,picked:true,pickQty:5}),5);assert.equal(plannedQuantity({qty:5,picked:true,pickQty:3}),3);assert.equal(shippedQuantity({qty:5,shippedQty:3}),3);assert.equal(shippedQuantity({qty:5,picked:true}),5);assert.equal(shippedQuantity({qty:5,picked:false}),0);
 });
+test('出貨超量即顯示訂購上限與目前輸入，阻止送出，修正後清除錯誤',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function renderShipping(){',start);
+ const item={id:'p1',name:'麵腸',qty:5,unit:'5斤',picked:true},error={hidden:true,textContent:''},attrs={},field={value:'6',setCustomValidity(v){this.message=v;},setAttribute(k,v){attrs[k]=v;},closest:()=>({querySelector:()=>error}),focus(){this.focused=true;},reportValidity(){this.reported=true;}};
+ const context={isDailySupply,plannedQuantity,document:{querySelector:selector=>selector.includes('data-pick=')?{checked:true}:field}};
+ vm.runInNewContext(html.slice(start,end),context);
+ let message=context.showShippingQuantityError(field,item);assert.match(message,/出貨數量超過訂購數量/);assert.match(message,/最多只能出貨 5 \/ 5斤/);assert.match(message,/目前輸入 6 \/ 5斤/);assert.equal(error.hidden,false);assert.equal(error.textContent,message);assert.equal(attrs['aria-invalid'],'true');
+ assert.throws(()=>context.shippingQuantities({id:'o1',items:[item]}),/出貨數量超過訂購數量/);assert(field.focused);assert(field.reported);
+ field.value='5';assert.equal(context.showShippingQuantityError(field,item),'');assert.equal(error.hidden,true);assert.equal(field.message,'');assert.equal(attrs['aria-invalid'],'false');assert.equal(context.shippingQuantities({id:'o1',items:[item]})[0].qty,5);
+ for(const raw of ['',-1,1.5])assert.match(context.shippingQuantityError(item,raw),/請輸入 0 至 5 的整數/);
+ assert.equal(context.shippingQuantityError(item,'0'),'');
+});
 test('快速連續變更實際數量會依序保存，不會被忙碌狀態略過',async()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    let cloudActionQueue='),end=html.indexOf("    document.addEventListener('click',e=>{",start),calls=[];
  const context={cloudBusy:false,refreshCloud:async()=>calls.push('refresh'),FuyuanCloud:{notice:()=>{}},Promise};
