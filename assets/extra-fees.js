@@ -42,5 +42,11 @@ export function requireRentalDetails(amount,details,prefix='rent'){
 export function rentalItemName(item){const fee=EXTRA_FEES.find(f=>f.id===item.id);return fee&&item.name===fee.name&&item.rental?.name&&item.rental?.date?`${fee.name}（${item.rental.name} · ${item.rental.date}）`:item.name;}
 
 export const defaultRentalDate=(now=new Date())=>new Date(new Date(now).getTime()+86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+export function rentalDateLabel(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';
+ const date=new Date(value+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)return '';
+ return `${value}（星期${'日一二三四五六'[date.getUTCDay()]}）`;
+}
 
 export const optionalRentAmount=value=>value===undefined||value===null||String(value).trim()===''?0:requireRentAmount(value);

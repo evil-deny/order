@@ -352,7 +352,7 @@
   <script src="./assets/cloud-sync.js?v=owner-20261125" data-staff-session="true"></script>
   <script type="module">
     import {accountSummaryMarkup,orderMonth,showPaymentReminder} from "./assets/partner-account-ui.js?v=attendance-award-20261130";
-    import {EXTRA_FEES,isExtraFee,extraFeeItems,requireRentAmount,requireRentalDetails,rentalItemName,RENT_OPTIONS,rentalChoice,defaultRentalDate,optionalRentAmount} from "./assets/extra-fees.js?v=fixed-rent-20261202";
+    import {EXTRA_FEES,isExtraFee,extraFeeItems,requireRentAmount,requireRentalDetails,rentalItemName,RENT_OPTIONS,rentalChoice,rentalDateLabel,optionalRentAmount} from "./assets/extra-fees.js?v=rental-date-20261202";
     import {receiptShareGroups,receiptSections,formatOrderTime} from "./assets/receipt-share.js?v=weekday-20261129";
     import {initStockWorkspace} from "./assets/stock-workspace.js?v=20261201";
     import {shippedQuantity,plannedQuantity,shortageItems,shortageQuantity,shippingDisplayItems,isDailySupply,canStaffReturn} from "./assets/fulfillment.js?v=daily-return-20261202";
@@ -550,14 +550,14 @@
       return `<h3>${attrText(title)}</h3><span class="item-spec">${specs.map(attrText).join(/[=＝]/.test(name)?" = ":" · ")}</span>`;
     }
     function syncRentalFields(){
-      for(const key of ['rent','rent2']){const shown=Number(feeAmounts[key])>0,details=document.getElementById(key==='rent'?'rentalDetails':'rentalDetails2');if(!details)continue;details.hidden=!shown;if(shown&&!feeAmounts[key+'Date'])feeAmounts[key+'Date']=defaultRentalDate();details.querySelectorAll('[data-rent-detail]').forEach(input=>{input.required=shown;input.value=feeAmounts[input.dataset.rentDetail]||'';});}
+      for(const key of ['rent','rent2']){const shown=Number(feeAmounts[key])>0,details=document.getElementById(key==='rent'?'rentalDetails':'rentalDetails2');if(!details)continue;details.hidden=!shown;details.querySelectorAll('[data-rent-detail]').forEach(input=>{input.required=shown;input.value=feeAmounts[input.dataset.rentDetail]||'';});}
     }
-    function renderRentalBlock(key){const required=key==='rent',detailsId=required?'rentalDetails':'rentalDetails2',shown=Number(feeAmounts[key])>0,selected=feeAmounts[key+'Name']||(feeAmounts[key]==='0'?'0':'');return `<section class="rental-slot"><label>${required?'第一個租金位子（必選）':'第二個租金位子（選填）'}<select data-rent-choice="${key}" ${required?'required aria-required="true"':''} aria-label="${required?'第一個':'第二個'}租金位子"><option value="" ${selected===''?'selected':''}>${required?'請選擇租金位子':'不租第二個位子'}</option>${required?`<option value="0" ${selected==='0'?'selected':''}>無租金 · NT$ 0</option>`:''}${RENT_OPTIONS.map(option=>`<option value="${attrText(option.name)}" ${selected===option.name?'selected':''}>${attrText(option.name)} · NT$ ${option.price.toLocaleString('zh-TW')}</option>`).join('')}</select></label><div class="rental-fixed-price">租金金額<strong>NT$ ${Number(feeAmounts[key]||0).toLocaleString('zh-TW')}</strong></div><div id="${detailsId}" class="rental-details" ${shown?'':'hidden'}><label>租用日期<input type="date" data-rent-detail="${key}Date" value="${attrText(feeAmounts[key+'Date'])}" ${shown?'required':''}></label></div></section>`;}
-    function selectRental(key,value){const choice=rentalChoice(value);feeAmounts[key]=choice.amount;feeAmounts[key+'Name']=choice.name;if(Number(choice.amount)>0){if(!feeAmounts[key+'Date'])feeAmounts[key+'Date']=defaultRentalDate();}else feeAmounts[key+'Date']='';renderProducts();updateTotal();}
+    function renderRentalBlock(key){const required=key==='rent',detailsId=required?'rentalDetails':'rentalDetails2',shown=Number(feeAmounts[key])>0,selected=feeAmounts[key+'Name']||(feeAmounts[key]==='0'?'0':'');return `<section class="rental-slot"><label>${required?'第一個租金位子（必選）':'第二個租金位子（選填）'}<select data-rent-choice="${key}" ${required?'required aria-required="true"':''} aria-label="${required?'第一個':'第二個'}租金位子"><option value="" ${selected===''?'selected':''}>${required?'請選擇租金位子':'不租第二個位子'}</option>${required?`<option value="0" ${selected==='0'?'selected':''}>無租金 · NT$ 0</option>`:''}${RENT_OPTIONS.map(option=>`<option value="${attrText(option.name)}" ${selected===option.name?'selected':''}>${attrText(option.name)} · NT$ ${option.price.toLocaleString('zh-TW')}</option>`).join('')}</select></label><div class="rental-fixed-price">租金金額<strong>NT$ ${Number(feeAmounts[key]||0).toLocaleString('zh-TW')}</strong></div><div id="${detailsId}" class="rental-details" ${shown?'':'hidden'}><label>租用日期<input type="date" data-rent-detail="${key}Date" value="${attrText(feeAmounts[key+'Date'])}" ${shown?'required':''}><small data-rent-weekday aria-live="polite">${attrText(rentalDateLabel(feeAmounts[key+'Date']))}</small></label></div></section>`;}
+    function selectRental(key,value){const choice=rentalChoice(value);feeAmounts[key]=choice.amount;feeAmounts[key+'Name']=choice.name;if(Number(choice.amount)<=0)feeAmounts[key+'Date']='';renderProducts();updateTotal();}
     function renderProducts(){
       renderSupplyTabs();
       document.querySelector('.staff-search-tools').hidden=activeSupply==='fees';
-      if(activeSupply==='fees'){for(const key of ['rent','rent2'])if(Number(feeAmounts[key])>0&&!feeAmounts[key+'Date'])feeAmounts[key+'Date']=defaultRentalDate();
+      if(activeSupply==='fees'){
         document.getElementById('productList').innerHTML=`<section class="staff-list"><div class="staff-list-heading"><h2>額外費用</h2><span>金額以元為單位</span></div><div class="extra-fee-fields">${renderRentalBlock('rent')}${renderRentalBlock('rent2')}<section class="rental-slot"><label>電費金額（選填）<input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-fee-amount="electricity" value="${attrText(feeAmounts.electricity||'')}" placeholder="沒有電費可留空" aria-label="電費金額（元）"></label></section></div></section>`;
         updateTotal();return;
       }
@@ -922,13 +922,14 @@
       if(e.target.matches('[data-ship-qty]')){const order=state.orders.find(o=>o.id===e.target.dataset.shipQty),item=order?.items.find(i=>i.id===e.target.dataset.product);if(item)showShippingQuantityError(e.target,item);const check=e.target.closest('.ship-item')?.querySelector('[data-pick]');if(check&&e.target.value!==''&&Number(e.target.value)===0)check.checked=false;}
 
       if(e.target.matches('[data-fee-amount]')){feeAmounts[e.target.dataset.feeAmount]=e.target.value;syncRentalFields();updateTotal();}
-      if(e.target.matches('[data-rent-detail]'))feeAmounts[e.target.dataset.rentDetail]=e.target.value;
+      if(e.target.matches('[data-rent-detail]')){feeAmounts[e.target.dataset.rentDetail]=e.target.value;const weekday=e.target.closest('label')?.querySelector('[data-rent-weekday]');if(weekday)weekday.textContent=rentalDateLabel(e.target.value);}
       if(e.target.matches("[data-qty]")) setQty(e.target.dataset.qty,e.target.value);
       if(e.target.id==="search") renderProducts();
       if(e.target.id==="inventorySearch"){ inventoryKeyword=e.target.value; applyInventorySearch(); }
       if(e.target.matches("[data-stock-input]")){ state.stock[e.target.dataset.stockInput]=Math.max(0,Number(e.target.value||0)); saveState(); renderAdmin(); renderProducts(); }
     });
     document.addEventListener("change", e=>{
+      if(e.target.matches('[data-rent-detail]')){feeAmounts[e.target.dataset.rentDetail]=e.target.value;const weekday=e.target.closest('label')?.querySelector('[data-rent-weekday]');if(weekday)weekday.textContent=rentalDateLabel(e.target.value);}
       if(e.target.matches('[data-rent-choice]'))selectRental(e.target.dataset.rentChoice,e.target.value);
       const pick=e.target.closest("[data-pick]");
       if(pick){ const o=state.orders.find(x=>x.id===pick.dataset.pick); const i=o.items.find(x=>x.id===pick.dataset.product); i.picked=pick.checked; o.status=o.items.some(x=>x.picked)?"picking":"new"; saveState(); renderAdmin(); renderShipping(); }
