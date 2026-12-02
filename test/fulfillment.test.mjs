@@ -2,7 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity,shippingDisplayItems} from '../assets/fulfillment.js';
+import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity,shippingDisplayItems,isDailySupply,canStaffReturn} from '../assets/fulfillment.js';
+test('每日叫貨不需出貨勾選；員工退貨只列仍可退的麵腸並保留原索引',()=>{
+ const daily={id:'daily',name:'白豆腐',category:'每日叫貨',qty:2,unit:'板',price:210},noodle={id:'noodle',name:'麵腸5斤',qty:3,shippedQty:3,unit:'5斤',price:180},other={id:'other',name:'肥腸',qty:2,shippedQty:2,unit:'包',price:40};
+ assert.equal(shippingDisplayItems({items:[daily]}).length,0);assert.equal(shippingDisplayItems({items:[daily,other]}).length,1);
+ assert.equal(canStaffReturn(noodle),true);assert.equal(canStaffReturn({...noodle,name:'切片麵腸5斤'}),true);assert.equal(canStaffReturn(other),false);assert.equal(canStaffReturn(daily),false);assert.equal(canStaffReturn({...noodle,custom:true}),false);
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),target={innerHTML:''},orders=[{id:'mixed',name:'混合單',status:'shipped',items:[other,noodle,daily],returns:[{id:'noodle',qty:1}]},{id:'no-noodles',name:'只有其他商品',status:'shipped',items:[other],returns:[]}];
+ const context={state:{orders},canStaffReturn,shippedQty:shippedQuantity,returnedQty:(o,i)=>o.returns.filter(r=>r.id===i.id).reduce((s,r)=>s+r.qty,0),document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,orderLabel:String,sourceLabel:()=>'',sourceClass:()=>'',formatOrderTime:String};
+ vm.runInNewContext(html.slice(html.indexOf('    function renderReturns(){'),html.indexOf('    function renderInventory(){')),context);context.renderReturns();
+ assert(target.innerHTML.includes('麵腸5斤'));assert(!target.innerHTML.includes('肥腸'));assert(!target.innerHTML.includes('白豆腐'));assert(!target.innerHTML.includes('只有其他商品'));assert.match(target.innerHTML,/data-index="1"/);assert.match(target.innerHTML,/max="2"/);
+ orders[0].returns.push({id:'noodle',qty:2});context.renderReturns();assert(!target.innerHTML.includes('data-complete-return='));
+ const start=html.indexOf('    function shippingQuantities(');context.isDailySupply=isDailySupply;vm.runInNewContext(html.slice(start,html.indexOf('    function renderShipping(){',start)),context);assert.equal(context.shippingQuantities({items:[daily]})[0].qty,2);
+});
 test('預設、部分出貨及舊版訂單數量相容',()=>{
  assert.equal(plannedQuantity({qty:5,picked:true,pickQty:5}),5);assert.equal(plannedQuantity({qty:5,picked:true,pickQty:3}),3);assert.equal(shippedQuantity({qty:5,shippedQty:3}),3);assert.equal(shippedQuantity({qty:5,picked:true}),5);assert.equal(shippedQuantity({qty:5,picked:false}),0);
 });
@@ -15,7 +26,7 @@ test('快速連續變更實際數量會依序保存，不會被忙碌狀態略�
 test('出貨頁預設數量五件但不勾選，改三件也不會自動打勾',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function returnedQty(',start),target={innerHTML:''};
  const item={id:'p1',name:'商品',qty:5,price:40,pickQty:5,picked:false,unit:'包'},state={orders:[{id:'o1',name:'測試',status:'new',createdAt:'test',items:[item]}]};
- const ctx={state,plannedQuantity,shortageItems,shippingDisplayItems,product:()=>null,document:{getElementById:()=>target,querySelector:()=>null},attrText:s=>s,itemName:i=>i.name,itemUnit:i=>i.unit,itemPrice:i=>i.price,money:n=>'$'+n,orderLabel:s=>s,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);
+ const ctx={state,plannedQuantity,shortageItems,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:()=>target,querySelector:()=>null},attrText:s=>s,itemName:i=>i.name,itemUnit:i=>i.unit,itemPrice:i=>i.price,money:n=>'$'+n,orderLabel:s=>s,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);
  ctx.renderShipping();assert.match(target.innerHTML,/max="5"/);assert.match(target.innerHTML,/value="5"/);assert(!target.innerHTML.includes(' checked'));item.pickQty=3;ctx.renderShipping();assert.match(target.innerHTML,/value="3"/);assert(!target.innerHTML.includes(' checked'));item.picked=true;ctx.renderShipping();assert(target.innerHTML.includes(' checked'));assert.equal(ctx.shippingQuantities(state.orders[0])[0].qty,3);item.picked=false;assert.equal(ctx.shippingQuantities(state.orders[0])[0].qty,0);
 });
 
@@ -27,7 +38,7 @@ test('未選取數量可保留，舊自動勾選只清除尚未揀貨的訂單',
 
 test('出貨後缺貨卡片列出差量、分享與補齊按鈕，補齊後移除待補卡片',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function returnedQty(',start),target={innerHTML:''},o={id:'missing-order',name:'甲',note:'分開裝',status:'shipped',shortagePolicy:'backorder',createdAt:'2026-12-01T00:00:00Z',items:[{id:'p1',name:'商品',qty:5,shippedQty:3,price:40,unit:'包'}]},state={orders:[o]};
- const ctx={state,shortageItems,plannedQuantity,shippingDisplayItems,product:()=>null,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShipping();assert(!target.innerHTML.includes('data-complete-shortage='));
+ const ctx={state,shortageItems,plannedQuantity,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShipping();assert(!target.innerHTML.includes('data-complete-shortage='));
 });
 
 
