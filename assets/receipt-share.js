@@ -1,6 +1,6 @@
 export function receiptShareGroups(order,categoryFor=()=>undefined){
  const groups=[{title:'福緣訂單明細（總單）',label:'總單',items:order.items}];
- for(const category of ['公司庫存','兩天一次']){const items=order.items.filter(item=>!item.custom&&receiptCategory(item,categoryFor)===category);if(items.length){const title=category+'揀貨單';groups.push({title,label:title,items});}}
+ for(const category of ['公司庫存','兩天一次']){const items=order.items.filter(item=>!item.custom&&receiptCategory(item,categoryFor)===category);if(items.length&&items.length<order.items.length){const title=category+'揀貨單';groups.push({title,label:title,items});}}
  return groups;
 }
 

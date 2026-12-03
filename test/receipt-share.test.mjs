@@ -4,12 +4,21 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {receiptShareGroups,receiptSections,receiptCategory} from '../assets/receipt-share.js';
 const items=[{id:'company',name:'公司商品',category:'公司庫存',unit:'5斤',qty:2,price:100},{id:'two',name:'兩天商品',category:'兩天一次(三五日結單/一四六到貨)',qty:3,price:50},{id:'daily',name:'白豆腐',category:'每日叫貨',qty:1,price:210},{id:'fee-rent',name:'租金位子',custom:true,category:'額外費用',qty:1,price:500}];
+test('分類單若與總單相同就不產生，混入其他品項時才分單',()=>{
+ for(const item of items.slice(0,2)){
+  const sameCategory=[item,{...item,id:item.id+'-second',qty:4}];
+  const only=receiptShareGroups({items:sameCategory});assert.equal(only.length,1);assert.deepEqual(only[0].items,sameCategory);
+  for(const extra of [items[2],items[3],{id:'misc',name:'雜項',custom:true,qty:1}]){
+   const mixed=receiptShareGroups({items:[...sameCategory,extra]});assert.equal(mixed.length,2);assert.deepEqual(mixed[1].items,sameCategory);assert(mixed[0].items.includes(extra));
+  }
+ }
+});
 test('總單保留全部品項，只額外拆公司庫存與兩天一次，最多三張',()=>{
  const groups=receiptShareGroups({items});assert.equal(groups.length,3);assert.deepEqual(groups[0].items,items);assert.deepEqual(groups.slice(1).map(g=>g.title),['公司庫存揀貨單','兩天一次揀貨單']);
  assert.deepEqual(groups.slice(1).map(g=>g.items.map(i=>i.id)),[['company'],['two']]);
  const three=receiptShareGroups({items:[items[1],items[0]]});assert.equal(three.length,3);assert.equal(three[1].title,'公司庫存揀貨單');assert.equal(three[2].title,'兩天一次揀貨單');
- assert.equal(receiptShareGroups({items:[items[0]]}).length,2);assert.equal(receiptShareGroups({items:[]}).length,1);
- assert.equal(receiptShareGroups({items:[{id:'old'}]},()=> '兩天一次')[1].title,'兩天一次揀貨單');
+ assert.equal(receiptShareGroups({items:[items[0]]}).length,1);assert.equal(receiptShareGroups({items:[]}).length,1);
+ assert.equal(receiptShareGroups({items:[{id:'old'}]},()=> '兩天一次').length,1);
  const misc=receiptShareGroups({items:[{id:'custom',custom:true,category:'兩天一次'},{id:'fee-rent-2',custom:true},{id:'unknown'}]});assert.equal(misc.length,1);assert.equal(misc[0].items.length,3);assert.deepEqual(groups[0].items.filter(i=>['daily','fee-rent'].includes(i.id)).map(i=>i.id),['daily','fee-rent']);
 });
 
