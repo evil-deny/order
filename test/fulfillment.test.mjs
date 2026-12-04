@@ -4,13 +4,13 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity,shippingDisplayItems,shippingGroupKey,shippingGroupLabel,hasConfirmedShipment,isDailySupply,canStaffReturn} from '../assets/fulfillment.js';
 test('缺貨待補獨立分頁，與出貨處理分開且保留姓名搜尋',()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),fields=Object.fromEntries(['shippingOrders','shippingSearchTools','shippingShortageOrders','shippingSaveStatus','stockWorkspace'].map(id=>[id,{hidden:false}])),calls=[];
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),fields=Object.fromEntries(['shippingOrders','shippingSourceFilters','shippingSearchTools','shippingShortageOrders','shippingSaveStatus','stockWorkspace'].map(id=>[id,{hidden:false}])),calls=[];
  assert.match(html,/data-shipping-section="shortages"[^>]*>缺貨待補<\/button>/);assert.match(html,/#shippingSearchTools\[hidden\][^{]+\{display:none!important\}/);
  const context={shippingSection:'orders',document:{getElementById:id=>fields[id],querySelectorAll:()=>[]},stockWorkspaceUi:{refresh:()=>calls.push('inventory')},renderShipping:()=>calls.push('orders'),renderShortagePage:()=>calls.push('shortages')};
  const start=html.indexOf('    function setShippingSection(');vm.runInNewContext(html.slice(start,html.indexOf("    document.addEventListener('click',event=>",start)),context);
- context.setShippingSection('shortages');assert.equal(fields.shippingOrders.hidden,true);assert.equal(fields.shippingShortageOrders.hidden,false);assert.equal(fields.stockWorkspace.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,true);
+ context.setShippingSection('shortages');assert.equal(fields.shippingOrders.hidden,true);assert.equal(fields.shippingShortageOrders.hidden,false);assert.equal(fields.stockWorkspace.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,true);assert.equal(fields.shippingSourceFilters.hidden,true);
  context.setShippingSection('inventory');assert.equal(fields.shippingShortageOrders.hidden,true);assert.equal(fields.shippingSearchTools.hidden,true);
- context.setShippingSection('orders');assert.equal(fields.shippingOrders.hidden,false);assert.equal(fields.shippingShortageOrders.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,false);assert.deepEqual(calls,['shortages','inventory','orders']);
+ context.setShippingSection('orders');assert.equal(fields.shippingOrders.hidden,false);assert.equal(fields.shippingShortageOrders.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,false);assert.equal(fields.shippingSourceFilters.hidden,false);assert.deepEqual(calls,['shortages','inventory','orders']);
 });
 test('同一原訂單產生公司庫存與兩天一次兩張獨立出貨卡，已完成組別不再顯示',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),target={innerHTML:''},search={value:''},items=[{id:'company-cold',name:'公司冷藏',category:'公司庫存',storage:'冷藏',qty:2,unit:'包',picked:true},{id:'company-dry',name:'公司乾貨',category:'公司庫存',storage:'乾貨',qty:3,unit:'包',picked:true},{id:'two',name:'兩天商品',category:'兩天一次',storage:'冷凍',qty:4,unit:'包',picked:true}],order={id:'one',name:'測試員工',status:'picking',createdAt:'today',items};
@@ -84,4 +84,15 @@ test('員工姓名搜尋同時篩選待出貨與待補訂單，分類分區且�
  search.value='';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(target.innerHTML.includes('李小華'));
  const check={checked:true},label={textContent:''},classes=new Map(),row={querySelector:s=>s==='[data-pick]'?check:label,classList:{toggle:(name,on)=>classes.set(name,on)}},field={value:'2',closest:()=>row};
  context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),true);assert.equal(label.textContent,'已確認出貨');field.value='0';context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),false);field.value='3';context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),false);assert.equal(label.textContent,'待確認');
+});
+
+
+test('出貨分類篩選與員工搜尋可交叉使用，切換不改勾選或數量',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),target={innerHTML:''},search={value:''},buttons=['all','company','two-day'].map(source=>({dataset:{shippingSource:source},classList:{toggle(name,value){this.active=value;}},setAttribute(name,value){this[name]=value;}}));
+ const company={id:'c',name:'公司商品',category:'公司庫存',qty:2,pickQty:1,picked:true,unit:'包'},two={id:'t',name:'兩天商品',category:'兩天一次',qty:3,picked:false,unit:'包'},orders=[{id:'one',name:'王小明',status:'picking',items:[company,two]},{id:'two',name:'李小華',status:'new',items:[two]}],before=JSON.stringify(orders);
+ const context={state:{orders},plannedQuantity,shortageItems,shippingDisplayItems,shippingGroupKey,shippingGroupLabel,product:()=>null,document:{getElementById:id=>id==='shippingEmployeeSearch'?search:target,querySelectorAll:()=>buttons},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,orderLabel:String};
+ const start=html.indexOf('    function shippingQuantities(');vm.runInNewContext(html.slice(start,html.indexOf('    function returnedQty(',start)),context);
+ assert.match(html,/aria-label="篩選出貨分類"/);context.setShippingSourceFilter('company');assert.match(target.innerHTML,/公司商品/);assert(!target.innerHTML.includes('兩天商品'));assert.equal(buttons[1]['aria-pressed'],'true');
+ context.setShippingSourceFilter('two-day');assert(!target.innerHTML.includes('公司商品'));assert.match(target.innerHTML,/李小華/);search.value='王小明';context.renderShipping();assert.match(target.innerHTML,/王小明/);assert(!target.innerHTML.includes('李小華'));assert(!target.innerHTML.includes('公司商品'));
+ context.setShippingSourceFilter('all');assert.match(target.innerHTML,/公司商品/);assert.match(target.innerHTML,/兩天商品/);assert(!target.innerHTML.includes('李小華'));search.value='不存在';context.renderShipping();assert.match(target.innerHTML,/沒有符合的待出貨分單/);assert.equal(JSON.stringify(orders),before);
 });
