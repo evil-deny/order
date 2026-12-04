@@ -57,3 +57,15 @@ test('出貨按冷藏冷凍乾貨排序並保留來源，費用不列入實體�
  const o={items:[{id:'dry',name:'乾貨',qty:1,category:'公司庫存',storage:'乾貨'},{id:'frozen',name:'冷凍',qty:1,category:'兩天一次',storage:'冷凍'},{id:'cold',name:'冷藏',qty:1,category:'公司庫存',storage:'冷藏'},{id:'fee-rent',qty:1,category:'額外費用'},{id:'fee-electricity',qty:1,category:'額外費用'}]};
  const sorted=shippingDisplayItems(o);assert.deepEqual(sorted.map(i=>i.id),['cold','frozen','dry']);assert.equal(sorted[1].category,'兩天一次');assert.equal(o.items[0].id,'dry');assert.equal(shippingDisplayItems({items:[{id:'old',qty:1}]},()=>({storage:'冷藏',category:'公司庫存'}))[0].storage,'冷藏');
 });
+test('員工姓名搜尋同時篩選待出貨與待補訂單，分類分區且勾選整列有狀態',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),search={value:''},target={innerHTML:''};
+ const company={id:'company',name:'公司商品',category:'公司庫存',storage:'乾貨',qty:2,unit:'包',pickQty:2,picked:true},two={id:'two',name:'兩天商品',category:'兩天一次',storage:'冷藏',qty:3,unit:'包',picked:false};
+ const context={state:{orders:[{id:'one',name:'王小明',status:'picking',createdAt:'today',items:[two,company]},{id:'two',name:'李小華',status:'new',createdAt:'today',items:[two]},{id:'short',name:'王小明',status:'shipped',shortagePolicy:'backorder',items:[{...company,shippedQty:1}]}]},shortageItems,plannedQuantity,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:id=>id==='shippingEmployeeSearch'?search:target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};
+ const start=html.indexOf('    function shippingQuantities(');vm.runInNewContext(html.slice(start,html.indexOf('    function returnedQty(',start)),context);
+ search.value=' 小明 ';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(!target.innerHTML.includes('李小華'));assert(target.innerHTML.includes('缺貨待補'));assert(target.innerHTML.includes('ship-item is-picked'));assert(target.innerHTML.includes('已確認出貨'));
+ const groups=context.shippingGroups(context.state.orders[0]);assert.equal(groups[0][0],'公司庫存');assert.equal(groups[1][0],'兩天一次');assert.equal(groups[0][1][0].id,'company');assert.equal(groups[1][1][0].id,'two');
+ search.value='李小華';context.renderShipping();assert(!target.innerHTML.includes('王小明'));assert(!target.innerHTML.includes('缺貨待補'));assert(target.innerHTML.includes('待確認'));
+ search.value='';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(target.innerHTML.includes('李小華'));
+ const check={checked:true},label={textContent:''},classes=new Map(),row={querySelector:s=>s==='[data-pick]'?check:label,classList:{toggle:(name,on)=>classes.set(name,on)}},field={value:'2',closest:()=>row};
+ context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),true);assert.equal(label.textContent,'已確認出貨');field.value='0';context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),false);field.value='3';context.paintShippingRow(field,company);assert.equal(classes.get('is-picked'),false);assert.equal(label.textContent,'待確認');
+});
