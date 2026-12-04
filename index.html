@@ -298,6 +298,7 @@
 .ship-quantity .ship-quantity-error{grid-column:1/-1;max-width:320px;white-space:normal;color:#b91c1c;font-size:16px;font-weight:700;line-height:1.5}.ship-quantity input[aria-invalid="true"]{border:2px solid #dc2626;background:#fff1f2}.ship-quantity-error[hidden]{display:none!important}
 .rental-slot{align-content:start;grid-auto-rows:max-content}.rental-slot>label,.rental-slot .rental-details>label{align-content:start}.rental-slot select,.rental-slot input[type="date"]{box-sizing:border-box;width:100%;height:60px;min-height:60px}.rental-slot [data-rent-weekday]{display:block;min-height:1.6em;line-height:1.6}
 .shipping-employee-search{display:flex;align-items:end;gap:10px;margin:12px 0 18px}.shipping-employee-search label{flex:1;min-width:0}.shipping-employee-search input{min-height:52px;font-size:20px}.shipping-employee-search button{min-height:52px}.shipping-source-group{border:2px solid #d3e5df;border-radius:12px;padding:12px;margin:10px 0 18px;min-width:0}.shipping-group-title{margin:0 0 14px;background:#e5f1ed;padding:12px;font-size:24px;color:#164e3d;border-radius:8px}.shipping-pick-state{display:inline-block;margin:5px 8px;padding:3px 10px;border-radius:20px;font-size:15px;font-weight:800;background:#e2e8f0;color:#475569}.ship-item.is-picked{background:#c8ebd8;border:2px solid #218451;box-shadow:inset 6px 0 #218451}.ship-item.is-picked .check{background:transparent}.ship-item.is-picked .shipping-pick-state{background:#166534;color:white}.ship-item input[data-pick]{width:28px;height:28px;accent-color:#166534}.shipping-source-group .check{align-items:center;grid-template-columns:30px minmax(0,1fr)}@media(max-width:600px){.shipping-source-group{padding:8px}.shipping-group-title{font-size:21px}.shipping-employee-search button{font-size:16px;padding:10px}}
+.shipping-save-status{min-height:1.6em;color:#166534;font-size:15px;font-weight:700}.shipping-save-status.save-error{color:#b91c1c}
 </style>
 </head>
 <body>
@@ -340,7 +341,7 @@
       <div id="productList" role="tabpanel" aria-label="商品清單"></div>
     </section>
 
-    <section class="main-view" id="shipPage"><div class="shipping-subtabs" role="group" aria-label="出貨與庫存"><button type="button" class="active" data-shipping-section="orders" aria-pressed="true">出貨處理</button><button type="button" data-shipping-section="inventory" aria-pressed="false">庫存盤點</button></div><div id="shippingSearchTools" class="shipping-employee-search"><label for="shippingEmployeeSearch">搜尋員工<input id="shippingEmployeeSearch" type="search" placeholder="輸入員工姓名" autocomplete="off"></label><button type="button" id="clearShippingSearch" class="secondary">顯示全部</button></div><div id="shippingOrders"></div><section id="stockWorkspace" hidden></section></section>
+    <section class="main-view" id="shipPage"><div class="shipping-subtabs" role="group" aria-label="出貨與庫存"><button type="button" class="active" data-shipping-section="orders" aria-pressed="true">出貨處理</button><button type="button" data-shipping-section="shortages" aria-pressed="false">缺貨待補</button><button type="button" data-shipping-section="inventory" aria-pressed="false">庫存盤點</button></div><div id="shippingSearchTools" class="shipping-employee-search"><label for="shippingEmployeeSearch">搜尋員工<input id="shippingEmployeeSearch" type="search" placeholder="輸入員工姓名" autocomplete="off"></label><button type="button" id="clearShippingSearch" class="secondary">顯示全部</button></div><p id="shippingSaveStatus" class="shipping-save-status" role="status" aria-live="polite"></p><div id="shippingOrders"></div><div id="shippingShortageOrders" hidden></div><section id="stockWorkspace" hidden></section></section>
     <section class="main-view" id="returnPage"></section>
   </main>
 
@@ -353,6 +354,7 @@
 
   <script src="./assets/cloud-sync.js?v=owner-20261125" data-staff-session="true"></script>
   <script type="module">
+    import {createPickingSync} from "./assets/picking-sync.js?v=20261204";
     import {accountSummaryMarkup,orderMonth,showPaymentReminder} from "./assets/partner-account-ui.js?v=attendance-award-20261130";
     import {EXTRA_FEES,isExtraFee,extraFeeItems,requireRentAmount,requireRentalDetails,rentalItemName,RENT_OPTIONS,rentalChoice,rentalDateLabel,optionalRentAmount} from "./assets/extra-fees.js?v=rental-receipt-weekday-20261202";
     import {receiptShareGroups,receiptSections,formatOrderTime} from "./assets/receipt-share.js?v=no-duplicate-images-20261203";
@@ -517,13 +519,13 @@
       return [...new Set(state.hiddenCategoryOptions||[])].filter(Boolean).sort((a,b)=>typeRank(a)-typeRank(b)||a.localeCompare(b,"zh-Hant"));
     }
     let stockWorkspaceUi=null,shippingSection='orders';
-    function setShippingSection(section){shippingSection=section;document.getElementById('shippingOrders').hidden=section!=='orders';document.getElementById('shippingSearchTools').hidden=section!=='orders';document.getElementById('stockWorkspace').hidden=section!=='inventory';document.querySelectorAll('[data-shipping-section]').forEach(button=>{const active=button.dataset.shippingSection===section;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});if(section==='inventory')stockWorkspaceUi?.refresh();else renderShipping();}
+    function setShippingSection(section){shippingSection=section;document.getElementById('shippingOrders').hidden=section!=='orders';document.getElementById('shippingSearchTools').hidden=section==='inventory';document.getElementById('shippingShortageOrders').hidden=section!=='shortages';document.getElementById('shippingSaveStatus').hidden=section!=='orders';document.getElementById('stockWorkspace').hidden=section!=='inventory';document.querySelectorAll('[data-shipping-section]').forEach(button=>{const active=button.dataset.shippingSection===section;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});if(section==='inventory')stockWorkspaceUi?.refresh();else if(section==='shortages')renderShortagePage();else renderShipping();}
     document.addEventListener('click',event=>{const button=event.target.closest('[data-shipping-section]');if(button)setShippingSection(button.dataset.shippingSection);});
     function setMainView(id){
       document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.mainView===id));
       document.querySelectorAll(".main-view").forEach(v=>v.classList.toggle("active",v.id===id));
       document.querySelector(".bottom-bar").style.display = id==="orderPage" ? "flex" : "none";
-      if(id==="shipPage"){renderShipping();if(shippingSection==='inventory')stockWorkspaceUi?.refresh();}
+      if(id==="shipPage"){renderShipping();renderShortagePage();if(shippingSection==='inventory')stockWorkspaceUi?.refresh();}
       if(id==="returnPage") renderReturns();
     }
 
@@ -815,8 +817,9 @@
     function renderShipping(){
       const orders=state.orders.filter(o=>(o.status==="new"||o.status==="picking")&&shippingDisplayItems(o,id=>product(id)).length>0&&shippingSearchMatches(o));
       document.getElementById("shippingOrders").innerHTML=`<section class="category"><div class="category-title"><span>出貨劃記</span><span class="category-count">${orders.length} 張</span></div><div style="padding:10px">${orders.map(o=>`<div class="order-card"><div class="order-title"><span>${attrText(o.name)} <span class="short-order" title="${attrText(o.id)}">${attrText(orderLabel(o.id))}</span> <span class="order-source ${sourceClass(o.channel)}">${sourceLabel(o.channel)}</span></span><span class="badge">${statusText(o.status)}</span></div><div class="meta">送單 ${o.createdAt || "-"}</div>${o.note?`<p class="fulfillment-note"><strong>備註：</strong>${attrText(o.note)}</p>`:""}<div class="pick-list">${shippingGroups(o).map(([category,groupItems])=>`<section class="shipping-source-group"><h3 class="shipping-group-title">${attrText(category)}</h3>${groupItems.map((i,index,items)=>`${index===0||items[index-1].storage!==i.storage?`<h4 class="shipping-storage-title">${attrText(i.storage)}</h4>`:''}<div class="ship-item ${i.picked&&plannedQuantity(i)>0?'is-picked':''}"><label class="check"><input type="checkbox" data-pick="${o.id}" data-product="${i.id}" ${i.picked?'checked':''}><span>${itemName(i)}<span class="shipping-pick-state" data-pick-state>${i.picked&&plannedQuantity(i)>0?'已確認出貨':'待確認'}</span><small class="shipping-source">${attrText(String(i.category).includes('公司庫存')?'公司庫存':String(i.category).startsWith('兩天一次')?'兩天一次':i.category)}</small></span></label><label class="ship-quantity">實際出貨<input type="number" min="0" max="${i.qty}" step="1" inputmode="numeric" data-ship-qty="${o.id}" data-product="${i.id}" value="${plannedQuantity(i)}" aria-label="${attrText(i.name)}實際出貨數量"><span>/ ${itemUnit(i)}</span><small class="ship-quantity-error" data-ship-error role="alert" hidden></small></label></div>`).join('')}</section>`).join('')}</div><div class="actions"><button class="primary" data-ship="${o.id}">完成出貨</button></div></div>`).join('')||`<div class="empty">沒有待出貨訂單。</div>`}</div></section>`;
-      document.getElementById('shippingOrders').innerHTML=renderShortageOrders()+document.getElementById('shippingOrders').innerHTML;
+
     }
+    function renderShortagePage(){document.getElementById('shippingShortageOrders').innerHTML=renderShortageOrders()||'<div class="empty">目前沒有符合的缺貨待補訂單。</div>';}
     function renderShortageOrders(){
       const orders=state.orders.filter(o=>!o.deletedAt&&!o.archivedAt&&shortageItems(o).length&&shippingSearchMatches(o));
       return orders.length?`<section class="category shortage-orders"><div class="category-title"><span>缺貨待補</span><span class="category-count">${orders.length} 張</span></div><div style="padding:10px">${orders.map(o=>`<article class="order-card"><div class="order-title"><strong>${attrText(o.name)}</strong><span class="shortage-status">缺貨待補</span></div><div class="meta">${attrText(orderLabel(o.id))} · ${attrText(formatOrderTime(o.createdAtISO||o.createdAt))}</div>${o.note?`<p class="fulfillment-note"><strong>備註：</strong>${attrText(o.note)}</p>`:''}<div class="pick-list">${shippingGroups({...o,items:shortageItems(o)}).map(([category,items])=>`<section class="shipping-source-group"><h3 class="shipping-group-title">${attrText(category)}</h3>${items.map(i=>`<div class="shortage-line"><strong>${itemName(i)}<small class="shipping-source">${attrText(String(i.category).includes('公司庫存')?'公司庫存':String(i.category).startsWith('兩天一次')?'兩天一次':i.category)} · ${attrText(i.storage)}</small></strong><span>缺 <b>${i.qty}</b> / ${itemUnit(i)}</span><span>${i.market?'時價':money(i.price*i.qty)}</span></div>`).join('')}</section>`).join('')}</div><div class="actions"><button class="blue" data-share-shortage="${attrText(o.id)}">分享缺貨圖片</button><button class="primary" data-complete-shortage="${attrText(o.id)}">已補齊</button></div></article>`).join('')}</div></section>`:'';
@@ -963,16 +966,16 @@
 
     // Preserve the existing order/shipping/return interface while all writes use
     // the same API as backstage and customer. Legacy localStorage is untouched.
-    let cloudBusy=false,refreshingCloud=false,cloudRequestId=null;
+    let cloudBusy=false,refreshingCloud=false,cloudRequestId=null,pickingSync=null;
     function normalizeCloudOrders(orders){return orders.filter(o=>!o.archivedAt).map(o=>({...o,createdAtISO:o.createdAt,createdAt:formatOrderTime(o.createdAt),items:o.items.map(i=>({...i,custom:!!i.custom,picked:i.picked??(['shipped','returned'].includes(o.status))})),returns:(o.returns||[]).map(i=>({...i,custom:!!i.custom}))}));}
     async function refreshCloud(force=false){
       if(refreshingCloud||(!force&&(cloudBusy||document.getElementById('receiptModal').classList.contains('show'))))return;
       refreshingCloud=true;
-      try{const [nextProducts,nextOrders]=await Promise.all([FuyuanCloud.products('order'),FuyuanCloud.request('/staff/orders')]);const filter=document.getElementById('categoryFilter').value;PRODUCTS.splice(0,PRODUCTS.length,...nextProducts);state.stock=Object.fromEntries(PRODUCTS.map(p=>[p.id,p.stock]));state.categoryOverrides=Object.fromEntries(PRODUCTS.map(p=>[p.id,{storage:p.storage,type:p.type}]));state.orders=normalizeCloudOrders(nextOrders);for(const id of Object.keys(standardCart)){const p=PRODUCTS.find(p=>p.id===id&&p.orderVisible);if(!p)delete standardCart[id];else if(p.stock!==null)standardCart[id]=Math.min(standardCart[id],p.stock);}initFilters();if([...document.getElementById('categoryFilter').options].some(o=>o.value===filter))document.getElementById('categoryFilter').value=filter;
+      try{const [nextProducts,nextOrders]=await Promise.all([FuyuanCloud.products('order'),FuyuanCloud.request('/staff/orders')]);const filter=document.getElementById('categoryFilter').value;PRODUCTS.splice(0,PRODUCTS.length,...nextProducts);state.stock=Object.fromEntries(PRODUCTS.map(p=>[p.id,p.stock]));state.categoryOverrides=Object.fromEntries(PRODUCTS.map(p=>[p.id,{storage:p.storage,type:p.type}]));state.orders=normalizeCloudOrders(nextOrders).map(order=>pickingSync?pickingSync.merge(order):order);for(const id of Object.keys(standardCart)){const p=PRODUCTS.find(p=>p.id===id&&p.orderVisible);if(!p)delete standardCart[id];else if(p.stock!==null)standardCart[id]=Math.min(standardCart[id],p.stock);}initFilters();if([...document.getElementById('categoryFilter').options].some(o=>o.value===filter))document.getElementById('categoryFilter').value=filter;
         document.getElementById('orderSyncStatus').textContent='訂單更新於 '+new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'});
         // Polling must not clear the return selections currently being entered.
         const returnDrafts=force?[]:[...document.querySelectorAll('#returnPage input')].map(input=>({order:input.dataset.returnCheck||input.dataset.returnQty,index:input.dataset.index,check:input.type==='checkbox',checked:input.checked,value:input.value}));
-        renderProducts();if(!document.activeElement?.matches('[data-ship-qty]'))renderShipping();renderReturns();
+        renderProducts();if(!document.activeElement?.matches('[data-ship-qty]'))renderShipping();renderShortagePage();renderReturns();
         for(const draft of returnDrafts){const input=document.querySelector(`[${draft.check?'data-return-check':'data-return-qty'}="${draft.order}"][data-index="${draft.index}"]`);if(input){if(draft.check)input.checked=draft.checked;else input.value=Math.max(1,Math.min(Number(draft.value)||1,Number(input.max)||1));}}
         if(document.getElementById('myOrdersPage').classList.contains('active'))await loadMyOrders({silent:true});
       }
@@ -1032,11 +1035,18 @@
       draft.submissionPromise=FuyuanCloud.place({requestId:draft.cloudRequestId,channel:'order',name:draft.name,phone:'',note:draft.note,rentAmount:requireRentAmount(draft.rentAmount),rental:requireRentalDetails(draft.rentAmount,draft.rental),rentAmount2:optionalRentAmount(draft.rentAmount2),rental2:requireRentalDetails(optionalRentAmount(draft.rentAmount2),draft.rental2,'rent2'),items:draft.items.map(i=>({id:i.id,name:i.custom?i.name:product(i.id).name,custom:!!i.custom,qty:i.qty,price:itemPrice(i),unit:i.unit??'件'}))}).then(o=>{draft.cloudSubmitted=o;savedPartnerName=draft.name;cloudRequestId=null;clearCart();drawReceipt();FuyuanCloud.notice('訂單 '+orderLabel(o.id)+' 已送出。分享取消也不會撤回訂單。');return o;}).finally(()=>{delete draft.submissionPromise;});return draft.submissionPromise;
     }
     let cloudActionQueue=Promise.resolve(),cloudActionCount=0;
-    function cloudAction(action){
+    function cloudAction(action,{refresh=true}={}){
       cloudActionCount++;cloudBusy=true;
-      const task=cloudActionQueue.catch(()=>{}).then(async()=>{try{await action();await refreshCloud(true);}catch(e){FuyuanCloud.notice(e.message);try{await refreshCloud(true);}catch{}}});
+      const task=cloudActionQueue.catch(()=>{}).then(async()=>{try{await action();if(refresh)await refreshCloud(true);}catch(e){FuyuanCloud.notice(e.message);try{await refreshCloud(true);}catch{}}});
       cloudActionQueue=task.finally(()=>{cloudActionCount--;cloudBusy=cloudActionCount>0;});return cloudActionQueue;
     }
+    pickingSync=createPickingSync({
+      getOrder:id=>state.orders.find(order=>order.id===id),
+      setOrder:order=>{const index=state.orders.findIndex(current=>current.id===order.id);if(index>=0)state.orders[index]=order;},
+      send:async(id,body)=>normalizeCloudOrders([await FuyuanCloud.request('/staff/orders/'+encodeURIComponent(id),'PATCH',body)])[0],
+      enqueue:cloudAction,onRollback:()=>renderShipping(),
+      onStatus:(count,error)=>{const status=document.getElementById('shippingSaveStatus');status.textContent=count?'正在同步出貨確認…':error?'儲存失敗，請重新操作':'變更已儲存';status.classList.toggle('save-error',!!error&&!count);}
+    });
     document.addEventListener('click',e=>{
       const b=e.target.closest('#openAdmin,#loginAdmin,[data-ship],[data-complete-shortage],[data-complete-return],[data-no-return],[data-delete-order]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
       if(b.id==='openAdmin'||b.id==='loginAdmin'){location.assign(FuyuanCloud.ADMIN);return;}
@@ -1057,13 +1067,13 @@
       const check=pick||input.closest('.ship-item').querySelector('[data-pick]'),picked=!!check?.checked&&qty>0;
       paintShippingRow(field,item);const quantityError=field?showShippingQuantityError(field,item):shippingQuantityError(item,qty);if(quantityError){field?.reportValidity();FuyuanCloud.notice(quantityError);return;}
       if(check&&qty===0)check.checked=false;
-      cloudAction(async()=>{const current=state.orders.find(o=>o.id===id);if(!current)throw Error('訂單已更新，請重新整理。');await FuyuanCloud.request('/staff/orders/'+encodeURIComponent(id),'PATCH',{action:'pick',revision:current.revision,itemId,qty,picked});});
+      pickingSync.change(id,itemId,qty,picked);
     },true);
     const shippingSearch=document.getElementById('shippingEmployeeSearch');
-    shippingSearch.addEventListener('input',event=>{if(!event.isComposing)renderShipping();});
-    shippingSearch.addEventListener('compositionend',renderShipping);
-    shippingSearch.addEventListener('search',renderShipping);
-    document.getElementById('clearShippingSearch').onclick=()=>{shippingSearch.value='';renderShipping();};
+    shippingSearch.addEventListener('input',event=>{if(!event.isComposing){renderShipping();renderShortagePage();}});
+    shippingSearch.addEventListener('compositionend',()=>{renderShipping();renderShortagePage();});
+    shippingSearch.addEventListener('search',()=>{renderShipping();renderShortagePage();});
+    document.getElementById('clearShippingSearch').onclick=()=>{shippingSearch.value='';renderShipping();renderShortagePage();};
     stockWorkspaceUi=initStockWorkspace({root:document.getElementById('stockWorkspace'),api:(path,method,body)=>FuyuanCloud.request(path,method,body),confirm:confirmCloud,notice:message=>FuyuanCloud.notice(message)});
     setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('[data-qty],[data-fee-amount],[data-ship-qty],[data-rent-choice],[data-rent-detail]'))refreshCloud().catch(e=>FuyuanCloud.notice(e.message));},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloud().catch(e=>FuyuanCloud.notice(e.message));});

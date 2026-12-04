@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {plannedQuantity,shippedQuantity,selectedQuantity,normalizePicking,shortageItems,shortageQuantity,shippingDisplayItems,isDailySupply,canStaffReturn} from '../assets/fulfillment.js';
+test('缺貨待補獨立分頁，與出貨處理分開且保留姓名搜尋',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),fields=Object.fromEntries(['shippingOrders','shippingSearchTools','shippingShortageOrders','shippingSaveStatus','stockWorkspace'].map(id=>[id,{hidden:false}])),calls=[];
+ assert.match(html,/data-shipping-section="shortages"[^>]*>缺貨待補<\/button>/);
+ const context={shippingSection:'orders',document:{getElementById:id=>fields[id],querySelectorAll:()=>[]},stockWorkspaceUi:{refresh:()=>calls.push('inventory')},renderShipping:()=>calls.push('orders'),renderShortagePage:()=>calls.push('shortages')};
+ const start=html.indexOf('    function setShippingSection(');vm.runInNewContext(html.slice(start,html.indexOf("    document.addEventListener('click',event=>",start)),context);
+ context.setShippingSection('shortages');assert.equal(fields.shippingOrders.hidden,true);assert.equal(fields.shippingShortageOrders.hidden,false);assert.equal(fields.stockWorkspace.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,true);
+ context.setShippingSection('inventory');assert.equal(fields.shippingShortageOrders.hidden,true);assert.equal(fields.shippingSearchTools.hidden,true);
+ context.setShippingSection('orders');assert.equal(fields.shippingOrders.hidden,false);assert.equal(fields.shippingShortageOrders.hidden,true);assert.equal(fields.shippingSearchTools.hidden,false);assert.equal(fields.shippingSaveStatus.hidden,false);assert.deepEqual(calls,['shortages','inventory','orders']);
+});
 test('每日叫貨不需出貨勾選；員工退貨只列仍可退的麵腸並保留原索引',()=>{
  const daily={id:'daily',name:'白豆腐',category:'每日叫貨',qty:2,unit:'板',price:210},noodle={id:'noodle',name:'麵腸5斤',qty:3,shippedQty:3,unit:'5斤',price:180},other={id:'other',name:'肥腸',qty:2,shippedQty:2,unit:'包',price:40};
  assert.equal(shippingDisplayItems({items:[daily]}).length,0);assert.equal(shippingDisplayItems({items:[daily,other]}).length,1);
@@ -29,7 +38,7 @@ test('出貨超量即顯示訂購上限與目前輸入，阻止送出，修正�
  assert.equal(context.shippingQuantityError(item,'0'),'');
 });
 test('快速連續變更實際數量會依序保存，不會被忙碌狀態略過',async()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    let cloudActionQueue='),end=html.indexOf("    document.addEventListener('click',e=>{",start),calls=[];
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    let cloudActionQueue='),end=html.indexOf('    pickingSync=createPickingSync(',start),calls=[];
  const context={cloudBusy:false,refreshCloud:async()=>calls.push('refresh'),FuyuanCloud:{notice:()=>{}},Promise};
  vm.runInNewContext(html.slice(start,end),context);
  await Promise.all([context.cloudAction(async()=>{await Promise.resolve();calls.push(1);}),context.cloudAction(async()=>calls.push(2)),context.cloudAction(async()=>calls.push(3))]);assert.deepEqual(calls,[1,'refresh',2,'refresh',3,'refresh']);assert.equal(context.cloudBusy,false);
@@ -49,7 +58,7 @@ test('未選取數量可保留，舊自動勾選只清除尚未揀貨的訂單',
 
 test('出貨後缺貨卡片列出差量、分享與補齊按鈕，補齊後移除待補卡片',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('    function shippingQuantities('),end=html.indexOf('    function returnedQty(',start),target={innerHTML:''},o={id:'missing-order',name:'甲',note:'分開裝',status:'shipped',shortagePolicy:'backorder',createdAt:'2026-12-01T00:00:00Z',items:[{id:'p1',name:'商品',qty:5,shippedQty:3,price:40,unit:'包'}]},state={orders:[o]};
- const ctx={state,shortageItems,plannedQuantity,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShipping();assert(!target.innerHTML.includes('data-complete-shortage='));
+ const ctx={state,shortageItems,plannedQuantity,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:()=>target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};vm.runInNewContext(html.slice(start,end),ctx);ctx.renderShipping();assert(!target.innerHTML.includes('缺貨待補'));ctx.renderShortagePage();assert.match(target.innerHTML,/缺 <b>2<\/b> \/ 包/);assert.match(target.innerHTML,/data-share-shortage="missing-order"/);assert.match(target.innerHTML,/data-complete-shortage="missing-order"/);assert.match(target.innerHTML,/分開裝/);o.items[0].shippedQty=5;ctx.renderShortagePage();assert(!target.innerHTML.includes('data-complete-shortage='));
 });
 
 
@@ -62,8 +71,8 @@ test('員工姓名搜尋同時篩選待出貨與待補訂單，分類分區且�
  const company={id:'company',name:'公司商品',category:'公司庫存',storage:'乾貨',qty:2,unit:'包',pickQty:2,picked:true},two={id:'two',name:'兩天商品',category:'兩天一次',storage:'冷藏',qty:3,unit:'包',picked:false};
  const context={state:{orders:[{id:'one',name:'王小明',status:'picking',createdAt:'today',items:[two,company]},{id:'two',name:'李小華',status:'new',createdAt:'today',items:[two]},{id:'short',name:'王小明',status:'shipped',shortagePolicy:'backorder',items:[{...company,shippedQty:1}]}]},shortageItems,plannedQuantity,shippingDisplayItems,isDailySupply,canStaffReturn,product:()=>null,document:{getElementById:id=>id==='shippingEmployeeSearch'?search:target},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,money:String,orderLabel:String,formatOrderTime:String,sourceLabel:()=>'',sourceClass:()=>'',statusText:()=>''};
  const start=html.indexOf('    function shippingQuantities(');vm.runInNewContext(html.slice(start,html.indexOf('    function returnedQty(',start)),context);
- search.value=' 小明 ';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(!target.innerHTML.includes('李小華'));assert(target.innerHTML.includes('缺貨待補'));assert(target.innerHTML.includes('ship-item is-picked'));assert(target.innerHTML.includes('已確認出貨'));
- const groups=context.shippingGroups(context.state.orders[0]);assert.equal(groups[0][0],'公司庫存');assert.equal(groups[1][0],'兩天一次');assert.equal(groups[0][1][0].id,'company');assert.equal(groups[1][1][0].id,'two');
+ search.value=' 小明 ';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(!target.innerHTML.includes('李小華'));assert(!target.innerHTML.includes('缺貨待補'));assert(target.innerHTML.includes('ship-item is-picked'));assert(target.innerHTML.includes('已確認出貨'));
+ context.renderShortagePage();assert(target.innerHTML.includes('缺貨待補'));const groups=context.shippingGroups(context.state.orders[0]);assert.equal(groups[0][0],'公司庫存');assert.equal(groups[1][0],'兩天一次');assert.equal(groups[0][1][0].id,'company');assert.equal(groups[1][1][0].id,'two');
  search.value='李小華';context.renderShipping();assert(!target.innerHTML.includes('王小明'));assert(!target.innerHTML.includes('缺貨待補'));assert(target.innerHTML.includes('待確認'));
  search.value='';context.renderShipping();assert(target.innerHTML.includes('王小明'));assert(target.innerHTML.includes('李小華'));
  const check={checked:true},label={textContent:''},classes=new Map(),row={querySelector:s=>s==='[data-pick]'?check:label,classList:{toggle:(name,on)=>classes.set(name,on)}},field={value:'2',closest:()=>row};
