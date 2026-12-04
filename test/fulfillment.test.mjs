@@ -96,3 +96,14 @@ test('出貨分類篩選與員工搜尋可交叉使用，切換不改勾選或�
  context.setShippingSourceFilter('two-day');assert(!target.innerHTML.includes('公司商品'));assert.match(target.innerHTML,/李小華/);search.value='王小明';context.renderShipping();assert.match(target.innerHTML,/王小明/);assert(!target.innerHTML.includes('李小華'));assert(!target.innerHTML.includes('公司商品'));
  context.setShippingSourceFilter('all');assert.match(target.innerHTML,/公司商品/);assert.match(target.innerHTML,/兩天商品/);assert(!target.innerHTML.includes('李小華'));search.value='不存在';context.renderShipping();assert.match(target.innerHTML,/沒有符合的待出貨分單/);assert.equal(JSON.stringify(orders),before);
 });
+
+
+test('退貨顯示扣除既有退貨後的上限，超量即提示並阻止送出而不更改數量',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),item={id:'noodle',name:'麵腸',qty:8,shippedQty:5,unit:'包'},order={id:'return-order',name:'員工',status:'returned',shippedAt:'2026-12-04T00:00:00Z',returnedAt:'2026-12-04T01:00:00Z',items:[item],returns:[{...item,qty:2}]},target={innerHTML:''},error={hidden:true,textContent:''},field={value:'4',setCustomValidity(message){this.validation=message;},setAttribute(key,value){this[key]=value;},closest:()=>({querySelector:()=>error}),focus(){this.focused=true;},reportValidity(){this.reported=true;}};
+ const context={state:{orders:[order]},hasConfirmedShipment,canStaffReturn,shippedQty:shippedQuantity,attrText:String,itemUnit:i=>i.unit,itemName:i=>i.name,orderLabel:String,sourceClass:()=>'',sourceLabel:()=>'',formatOrderTime:String,document:{getElementById:()=>target,querySelectorAll:()=>[{dataset:{index:'0'}}],querySelector:()=>field}};
+ const start=html.indexOf('    function returnedQty(');vm.runInNewContext(html.slice(start,html.indexOf('    function renderInventory(',start)),context);context.renderReturns();assert.match(target.innerHTML,/剩餘可退：3 \/ 包/);assert.match(target.innerHTML,/max="3"/);assert.match(target.innerHTML,/>完成退貨<\/button>/);assert(!target.innerHTML.includes('已有退貨紀錄'));assert(!target.innerHTML.includes('完成退貨並回補庫存'));
+ assert.throws(()=>context.returnQuantities(order),/最多可退 3 \/ 包/);assert.equal(field.value,'4');assert.equal(error.hidden,false);assert.equal(field['aria-invalid'],'true');assert(field.focused&&field.reported);assert.match(error.textContent,/目前輸入 4 \/ 包/);
+ for(const value of ['',0,-1,1.5])assert.match(context.returnQuantityError(order,item,value),/請輸入 1 至 3/);
+ field.value='3';assert.equal(context.returnQuantities(order)[0].qty,3);assert.equal(error.hidden,true);assert.equal(field.validation,'');assert.equal(field['aria-invalid'],'false');assert.equal(order.returns.length,1);
+ order.returns.push({...item,qty:3});context.renderReturns();assert(!target.innerHTML.includes('data-complete-return='));
+});
