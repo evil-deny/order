@@ -5,7 +5,7 @@ export function receiptShareGroups(order,categoryFor=()=>undefined){
 }
 
 export function receiptCategory(item,categoryFor=()=>undefined){
- if(item.fee||['fee-rent','fee-rent-2','fee-electricity'].includes(item.id))return '額外費用';
+ if(item.fee||['fee-rent','fee-rent-2','fee-electricity','fee-pillar'].includes(item.id))return '額外費用';
  const category=item.category??(!item.custom?categoryFor(item.id):undefined);
  if(category&&category!=='已刪除')return String(category).startsWith('兩天一次')?'兩天一次':String(category);
  return item.custom?'客製化品項':'未分類';
