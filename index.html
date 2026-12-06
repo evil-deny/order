@@ -317,6 +317,7 @@
 .account-bonus-calculation{display:grid;gap:12px;padding:14px 0;border-top:1px solid #e2dff1;border-bottom:1px solid #e2dff1;margin:14px 0}.account-bonus-calculation>div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}.account-bonus-calculation b{font-variant-numeric:tabular-nums;white-space:nowrap}.account-bonus-returns{color:#b42318}
 
 .person-return-form{max-width:620px;margin:20px auto;padding:22px;background:white;border:1px solid #d8e3dd;border-radius:16px;display:grid;gap:20px}.person-return-form h2{font-size:24px;margin:0}.person-return-product{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px;background:#eff5f2;border-radius:10px;font-size:20px}.person-return-form label{display:grid;gap:8px;font-size:19px;font-weight:700}.person-return-form input{width:100%;box-sizing:border-box;font-size:24px;min-width:0}.person-return-total{display:flex;justify-content:space-between;gap:12px;font-size:21px}.person-return-total strong{color:#b45309}.person-return-form button{font-size:22px;padding:16px}
+.account-pillar .account-icon{background:#eaf1ff;color:#1d4ed8}.account-pillar .account-hero strong{color:#1d4ed8}.pillar-paid-details{margin-top:16px;border-top:1px solid #dce4ec;padding-top:16px}.pillar-paid-details>summary{cursor:pointer;font-weight:700;font-size:18px;padding-block:8px}.pillar-paid-record{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:16px 0;border-bottom:1px solid #e4e9ef;font-size:18px}.pillar-paid-record>span{grid-column:2;color:#166534;font-size:15px}.pillar-paid-record>time{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -373,7 +374,7 @@
   <script src="./assets/cloud-sync.js?v=owner-20261125" data-staff-session="true"></script>
   <script type="module">
     import {createPickingSync} from "./assets/picking-sync.js?v=20261204";
-    import {accountSummaryMarkup,orderMonth,showPaymentReminder} from "./assets/partner-account-ui.js?v=returns-form-20261206";
+    import {accountSummaryMarkup,orderMonth,showPaymentReminder} from "./assets/partner-account-ui.js?v=paid-pillar-20261206";
     import {EXTRA_FEES,isExtraFee,extraFeeItems,requireRentAmount,requireRentalDetails,rentalItemName,RENT_OPTIONS,rentalChoice,rentalDateLabel,optionalRentAmount} from "./assets/extra-fees.js?v=returns-form-20261206";
     import {buildShippingBatches,allocateShippingBatch} from './assets/shipping-batches.js?v=shipping-policy-20261206';
     import {personReturnMarkup,submitPersonReturn} from './assets/person-return-ui.js?v=20261206';
