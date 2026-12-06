@@ -54,3 +54,9 @@ test('補貨卡片底部顯示全勤，累計獎金相加且門檻進度不混�
  const html=accountSummaryMarkup(data);assert.match(html,/累計獎金<\/span><b>NT\$ 4,000/);assert.match(html,/全勤獎金/);assert.match(html,/30 \/ 22 天 · 符合全勤/);assert.match(html,/NT\$ 120,000/);assert(html.indexOf('account-attendance')>html.indexOf('account-milestones'));
  const clear=accountSummaryMarkup({...data,bonus:{...data.bonus,attendance:{awardCents:0,workDays:20,status:'未符合全勤'}}});assert.match(clear,/累計獎金<\/span><b>NT\$ 2,000/);
 });
+
+
+test('員工補貨卡清楚列出原始叫貨、退貨扣除與淨額，達標進度使用扣除後金額',()=>{
+ const html=accountSummaryMarkup({month:'2026-11',unpaidCount:0,monthUnpaidCount:0,pendingCount:0,bonus:{grossCents:18000000,returnCents:180000,amountCents:17820000,configured:true,awardCents:0,remainingCents:180000,nextThresholdCents:18000000,tiers:[{thresholdCents:18000000,rewardCents:200000}],mode:'cumulative',unpricedCount:0},electricity:{targetCents:1000000,paidCents:0,remainingCents:1000000}});
+ assert.match(html,/原始商品叫貨額<\/span><b>NT\$ 180,000/);assert.match(html,/退貨扣除額<\/span><b>− NT\$ 1,800/);assert.match(html,/扣除後累計<\/span><b>NT\$ 178,200/);assert.match(html,/<progress value="17820000" max="18000000"/);assert(!html.includes('class="achieved"'));assert(!/<p[ >]/.test(html));
+});
