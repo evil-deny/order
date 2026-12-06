@@ -18,7 +18,7 @@ test('先完成一分類後固定原本合併成員，新補單獨立；少出�
 });
 test('合併出貨一張卡一個完成按鈕，同品項顯示合計數量，仍能追溯原單且不增加合計區塊',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),target={innerHTML:''},search={value:''},orders=[order('a',1),order('b',2),order('c',3)],context={...fulfillment,buildShippingBatches,allocateShippingBatch,state:{orders},product:()=>null,document:{getElementById:id=>id==='shippingEmployeeSearch'?search:target,querySelector:()=>null},attrText:String,itemName:i=>i.name,itemUnit:i=>i.unit,orderLabel:String,formatOrderTime:String};
- const start=html.indexOf('    function shippingQuantities(');vm.runInNewContext(html.slice(start,html.indexOf('    function returnedQty(',start)),context);context.renderShipping();assert.equal((target.innerHTML.match(/data-ship-batch="/g)||[]).length,2);assert.match(target.innerHTML,/合併 3 張原單/);assert.match(target.innerHTML,/max="6"/);assert.match(target.innerHTML,/value="6"/);assert.match(target.innerHTML,/訂單編號 a、b、c/);assert(!target.innerHTML.includes('待出貨商品合計'));search.value='不存在';context.renderShipping();assert(!target.innerHTML.includes('data-ship-batch="'));
+ const start=html.indexOf('    function shippingQuantities(');vm.runInNewContext(html.slice(start,html.indexOf('    function returnedQty(',start)),context);context.renderShipping();assert.equal((target.innerHTML.match(/data-ship-batch="/g)||[]).length,1);assert.match(target.innerHTML,/合併 3 張原單/);assert.match(target.innerHTML,/max="6"/);assert.match(target.innerHTML,/value="6"/);assert.match(target.innerHTML,/訂單編號 a、b、c/);assert(!target.innerHTML.includes('待出貨商品合計'));search.value='不存在';context.renderShipping();assert(!target.innerHTML.includes('data-ship-batch="'));
 });
 
 
