@@ -20,8 +20,8 @@ test('租用日期顯示正確星期，兩格日期未選時不帶入日期',()=
  assert.match(context.renderRentalBlock('rent'),/data-rent-detail="rentDate" value="" required/);assert.match(context.renderRentalBlock('rent2'),/2026-12-06（星期日）/);assert(!html.includes('defaultRentalDate('));
 });
 test('固定租金選單去重，平假日獨立金額且兩個位子各自帶價，日期留空供自行選擇',()=>{
- const expected={'景美（平日）':2600,'景美（假日）':2800,'竹北':2700,'木柵（平日）':3200,'木柵（假日）':3400,'內壢（平日）':2300,'內壢（假日）':2400,'湖口':2900,'龍潭':2600,'泰山':2500,'鳳凰城':2500,'樹林':3000,'南京':2400};
- assert.deepEqual(Object.fromEntries(RENT_OPTIONS.map(o=>[o.name,o.price])),expected);assert.equal(RENT_OPTIONS.length,13);
+ const expected={'景美（平日）':2600,'景美（假日）':2800,'竹北':2700,'木柵（平日）':3200,'木柵（假日）':3400,'內壢（平日）':2300,'內壢（假日）':2400,'湖口':2900,'龍潭':2600,'泰山':2500,'鳳凰城':2500,'樹林':3000,'南京':2400,'竹南':2500};
+ assert.deepEqual(Object.fromEntries(RENT_OPTIONS.map(o=>[o.name,o.price])),expected);assert.equal(RENT_OPTIONS.length,14);
  for(const option of RENT_OPTIONS)assert.deepEqual(rentalChoice(option.name),{name:option.name,amount:String(option.price)});
  assert.throws(()=>rentalChoice('其他'));assert.deepEqual(rentalChoice('0'),{name:'',amount:'0'});
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),feeAmounts={rent:'',rentName:'',rentDate:'',rent2:'',rent2Name:'',rent2Date:''};

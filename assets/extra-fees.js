@@ -6,7 +6,7 @@ export const RENT_OPTIONS=[
  {name:'竹北',price:2700},{name:'木柵（平日）',price:3200},{name:'木柵（假日）',price:3400},
  {name:'內壢（平日）',price:2300},{name:'內壢（假日）',price:2400},
  {name:'湖口',price:2900},{name:'龍潭',price:2600},{name:'泰山',price:2500},
- {name:'鳳凰城',price:2500},{name:'樹林',price:3000},{name:'南京',price:2400}
+ {name:'鳳凰城',price:2500},{name:'樹林',price:3000},{name:'南京',price:2400},{name:'竹南',price:2500}
 ];
 export function rentalChoice(value){
  if(value==='')return {name:'',amount:''};
